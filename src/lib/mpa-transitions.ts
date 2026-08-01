@@ -216,6 +216,4 @@ export function applyStagger(container: HTMLElement, selector: string, baseDelay
 // Initialize immediately
 if (typeof window !== 'undefined') {
   console.log('🌍 Window object available, initializing MPA transitions')
-  // Initialize immediately
-  mpaTransitions
 }

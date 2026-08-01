@@ -1,0 +1,5 @@
+{
+  "environment": "production",
+  "startup_file": "server.js",
+  "sticky_sessions": false
+}

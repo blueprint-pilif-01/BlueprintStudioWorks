@@ -10,9 +10,14 @@ Sitemap: https://blueprintstudioworks.ro/sitemap.xml
 # Optimal crawl rate
 Crawl-delay: 1
 
-# Disallow admin or private paths (if any)
-# Disallow: /admin/
-# Disallow: /private/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /site-viewer
+Disallow: /login
+Disallow: /admin/login
+Disallow: /accept-invite
+Disallow: /forgot-password
+Disallow: /reset-password
 
 # Allow all search engines
 User-agent: Googlebot
@@ -39,4 +44,3 @@ Disallow: /
 
 User-agent: DotBot
 Disallow: /
-

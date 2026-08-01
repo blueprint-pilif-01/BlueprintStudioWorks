@@ -1,7 +1,6 @@
 import { useNavigate, To, LinkProps as RouterLinkProps } from "react-router-dom"
 import { usePageTransition } from "./use-page-transitions"
-import { AnchorHTMLAttributes, forwardRef } from "react"
-import { cn } from "@/lib/utils"
+import { forwardRef } from "react"
 
 interface LinkProps extends Omit<RouterLinkProps, 'to'> {
   to: To

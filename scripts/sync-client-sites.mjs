@@ -1,4 +1,4 @@
-import { access, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { access, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import process from "node:process"
@@ -11,8 +11,187 @@ const configPath = path.join(rootDir, "config", "site-tracker.json")
 const log = (message) => console.log(`[site-tracker] ${message}`)
 const warn = (message) => console.warn(`[site-tracker] ${message}`)
 
+const textAssetExtensions = new Set([".html", ".js", ".mjs", ".css"])
+const localAssetPattern = /\.(?:css|js|mjs|png|jpe?g|webp|gif|svg|avif|ico|bmp|mp4|webm|mov|ogg|mp3|wav|woff2?|ttf|otf|eot|pdf|json|webmanifest)$/i
+
 async function ensureDir(dir) {
   await mkdir(dir, { recursive: true })
+}
+
+function toPosixPath(value) {
+  return value.split(path.sep).join("/")
+}
+
+function splitUrlPath(value) {
+  const match = value.match(/^([^?#]*)([?#].*)?$/)
+  return {
+    pathname: match?.[1] ?? value,
+    suffix: match?.[2] ?? "",
+  }
+}
+
+function decodeUrlPath(value) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function normalizeAssetPath(value) {
+  const { pathname } = splitUrlPath(value)
+  return decodeUrlPath(pathname.replace(/^\/+/, "")).replace(/\\/g, "/").toLowerCase()
+}
+
+function toDocumentRelativeAsset(value) {
+  return `.${value}`
+}
+
+function toFileRelativeAsset(value, filePath, destinationPath) {
+  const { pathname, suffix } = splitUrlPath(value)
+  const decodedPath = decodeUrlPath(pathname.replace(/^\/+/, ""))
+  const targetPath = path.join(destinationPath, decodedPath)
+  let relativePath = toPosixPath(path.relative(path.dirname(filePath), targetPath))
+
+  if (!relativePath.startsWith(".")) {
+    relativePath = `./${relativePath}`
+  }
+
+  return `${relativePath}${suffix}`
+}
+
+async function collectFiles(dir, baseDir = dir, files = []) {
+  const entries = await readdir(dir, { withFileTypes: true })
+
+  for (const entry of entries) {
+    const entryPath = path.join(dir, entry.name)
+
+    if (entry.isDirectory()) {
+      await collectFiles(entryPath, baseDir, files)
+    } else if (entry.isFile()) {
+      files.push(entryPath)
+    }
+  }
+
+  return files
+}
+
+async function collectExistingFiles(destinationPath) {
+  const files = await collectFiles(destinationPath)
+  return new Set(
+    files.map((filePath) => toPosixPath(path.relative(destinationPath, filePath)).toLowerCase())
+  )
+}
+
+function buildExistingPrefixes(existingFiles) {
+  const prefixes = new Set()
+
+  for (const file of existingFiles) {
+    const parts = file.split("/")
+    for (let index = 1; index < parts.length; index += 1) {
+      prefixes.add(`${parts.slice(0, index).join("/")}/`)
+    }
+  }
+
+  return prefixes
+}
+
+function staticPrefixForAsset(value) {
+  const { pathname } = splitUrlPath(value)
+  const normalized = decodeUrlPath(pathname.replace(/^\/+/, "")).replace(/\\/g, "/").toLowerCase()
+  const interpolationIndex = normalized.search(/\$\{|%7b|%7B/)
+
+  if (interpolationIndex === -1) {
+    return normalized
+  }
+
+  const prefix = normalized.slice(0, interpolationIndex)
+  const slashIndex = prefix.lastIndexOf("/")
+
+  return slashIndex >= 0 ? prefix.slice(0, slashIndex + 1) : ""
+}
+
+function isKnownLocalAssetReference(value, existingFiles, existingPrefixes) {
+  if (!value.startsWith("/") || value.startsWith("//")) return false
+
+  const { pathname } = splitUrlPath(value)
+  if (!localAssetPattern.test(pathname)) return false
+
+  const normalizedPath = normalizeAssetPath(value)
+  if (existingFiles.has(normalizedPath)) return true
+
+  const prefix = staticPrefixForAsset(value)
+  return !!prefix && existingPrefixes.has(prefix)
+}
+
+function rewriteDocumentRelativeAssets(content, existingFiles, existingPrefixes) {
+  return content
+    .replace(/(src|href|content)=(["'])(\/(?!\/)[^"']+)\2/gi, (match, attr, quote, assetPath) => {
+      if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
+      return `${attr}=${quote}${toDocumentRelativeAsset(assetPath)}${quote}`
+    })
+    .replace(/url\(\s*(["']?)(\/(?!\/)[^"')]+)\1\s*\)/gi, (match, quote, assetPath) => {
+      if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
+      return `url(${quote}${toDocumentRelativeAsset(assetPath)}${quote})`
+    })
+    .replace(/(["'`])(\/(?!\/)[^"'`]+)\1/g, (match, quote, assetPath) => {
+      if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
+      return `${quote}${toDocumentRelativeAsset(assetPath)}${quote}`
+    })
+}
+
+function rewriteCssRelativeAssets(content, filePath, destinationPath, existingFiles, existingPrefixes) {
+  return content
+    .replace(/url\(\s*(["']?)(\/(?!\/)[^"')]+)\1\s*\)/gi, (match, quote, assetPath) => {
+      if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
+
+      const rebasedPath = toFileRelativeAsset(assetPath, filePath, destinationPath)
+      const pathQuote = quote || (/\s/.test(rebasedPath) ? `"` : "")
+      return `url(${pathQuote}${rebasedPath}${pathQuote})`
+    })
+    .replace(/(["'])(\/(?!\/)[^"']+)\1/g, (match, quote, assetPath) => {
+      if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
+      return `${quote}${toFileRelativeAsset(assetPath, filePath, destinationPath)}${quote}`
+    })
+}
+
+async function rewriteLocalAssetReferences(destinationPath) {
+  const files = await collectFiles(destinationPath)
+  const existingFiles = await collectExistingFiles(destinationPath)
+  const existingPrefixes = buildExistingPrefixes(existingFiles)
+  let rewriteCount = 0
+
+  for (const filePath of files) {
+    const extension = path.extname(filePath).toLowerCase()
+    if (!textAssetExtensions.has(extension)) continue
+
+    const original = await readFile(filePath, "utf8")
+    const rewritten = extension === ".css"
+      ? rewriteCssRelativeAssets(original, filePath, destinationPath, existingFiles, existingPrefixes)
+      : rewriteDocumentRelativeAssets(original, existingFiles, existingPrefixes)
+
+    if (rewritten !== original) {
+      await writeFile(filePath, rewritten, "utf8")
+      rewriteCount += 1
+    }
+  }
+
+  return rewriteCount
+}
+
+async function normalizeExistingClientSiteAssets(configuredSlugs) {
+  const entries = await readdir(clientSitesDir, { withFileTypes: true })
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || configuredSlugs.has(entry.name)) continue
+
+    const destinationPath = path.join(clientSitesDir, entry.name)
+    const rewrittenFiles = await rewriteLocalAssetReferences(destinationPath)
+
+    if (rewrittenFiles > 0) {
+      log(`Asset paths normalizate pentru folder existent ${entry.name} în ${rewrittenFiles} fișiere`)
+    }
+  }
 }
 
 async function syncSite(site) {
@@ -54,36 +233,22 @@ async function syncSite(site) {
     throw error
   }
 
-  const indexPath = path.join(destinationPath, "index.html")
-
   try {
-    let html = await readFile(indexPath, "utf8")
+    const indexFiles = (await collectFiles(destinationPath)).filter(
+      (filePath) => path.basename(filePath).toLowerCase() === "index.html"
+    )
 
-    // Remove any existing base tags and tracker scripts
-    html = html
-      .replace(/<base[^>]*>\s*/gi, "")
-      .replace(/<script[^>]+data-bsw="site-tracker-bootstrap"[^>]*>[\s\S]*?<\/script>\s*/gi, "")
+    for (const indexPath of indexFiles) {
+      let html = await readFile(indexPath, "utf8")
 
-    // Fix absolute asset paths to be relative
-    // Replace absolute paths like "/assets/..." with "./assets/..."
-    html = html.replace(/(src|href)=(["'])(\/assets\/[^"']+)\2/gi, (match, attr, quote, path) => {
-      // Convert /assets/file.js to ./assets/file.js
-      return `${attr}=${quote}.${path}${quote}`
-    })
-    
-    // Fix other absolute paths that aren't external URLs (like /favicon.ico, /logo.png, etc.)
-    html = html.replace(/(src|href)=(["'])(\/(?!\/|https?:|mailto:|tel:|#)[^"']+)\2/gi, (match, attr, quote, path) => {
-      // Skip if it's already a relative path or external URL
-      if (path.startsWith('./') || path.startsWith('../') || path.startsWith('http') || path.startsWith('//')) {
-        return match
-      }
-      // Convert absolute path to relative (e.g., /favicon.ico -> ./favicon.ico)
-      return `${attr}=${quote}.${path}${quote}`
-    })
+      // Remove any existing base tags and tracker scripts
+      html = html
+        .replace(/<base[^>]*>\s*/gi, "")
+        .replace(/<script[^>]+data-bsw="site-tracker-bootstrap"[^>]*>[\s\S]*?<\/script>\s*/gi, "")
 
-    const injection = [
-      `<base data-bsw="site-tracker-base" href="${baseHref}">`,
-      `<script data-bsw="site-tracker-bootstrap">
+      const injection = [
+        `<base data-bsw="site-tracker-base" href="${baseHref}">`,
+        `<script data-bsw="site-tracker-bootstrap">
 (function(){
   try {
     var slug = "${site.slug}";
@@ -138,27 +303,23 @@ async function syncSite(site) {
     console.warn("[site-tracker] history patch failed", error);
   }
 })();
-</script>`
-    ].join("\n    ")
+</script>`,
+      ].join("\n    ")
 
-    // Insert base tag and script at the very beginning of <head> to ensure it's processed first
-    html = html.replace(/<head([^>]*)>/i, `<head$1>\n    ${injection}\n`)
-    
-    // Also fix CSS url() references that use absolute paths
-    html = html.replace(/url\((["']?)(\/assets\/[^"')]+)\1\)/gi, (match, quote, path) => {
-      return `url(${quote}.${path}${quote})`
-    })
-    
-    html = html.replace(/url\((["']?)(\/(?!\/|https?:|data:)[^"')]+)\1\)/gi, (match, quote, path) => {
-      // Skip if it's already relative or external
-      if (path.startsWith('./') || path.startsWith('../') || path.startsWith('http') || path.startsWith('//') || path.startsWith('data:')) {
-        return match
-      }
-      return `url(${quote}.${path}${quote})`
-    })
-    await writeFile(indexPath, html, "utf8")
+      html = html.replace(/<head([^>]*)>/i, `<head$1>\n    ${injection}\n`)
+      await writeFile(indexPath, html, "utf8")
+    }
   } catch (error) {
     warn(`Nu am putut insera metadata pentru ${site.name}: ${error.message}`)
+  }
+
+  try {
+    const rewrittenFiles = await rewriteLocalAssetReferences(destinationPath)
+    if (rewrittenFiles > 0) {
+      log(`  Asset paths normalizate în ${rewrittenFiles} fișiere`)
+    }
+  } catch (error) {
+    warn(`Nu am putut normaliza asset-urile pentru ${site.name}: ${error.message}`)
   }
 
   log(`Am sincronizat ${site.name} → ${destinationPath.replace(rootDir, ".")}`)
@@ -189,6 +350,8 @@ async function main() {
 
     await ensureDir(clientSitesDir)
 
+    const configuredSlugs = new Set(sites.map((site) => site.slug).filter(Boolean))
+
     for (const site of sites) {
       try {
         await syncSite(site)
@@ -197,6 +360,8 @@ async function main() {
         // Continuă cu următorul site
       }
     }
+
+    await normalizeExistingClientSiteAssets(configuredSlugs)
 
     log(`Sincronizare completă!`)
   } catch (error) {

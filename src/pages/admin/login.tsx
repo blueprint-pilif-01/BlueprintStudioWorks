@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,6 +79,11 @@ export function AdminLoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
+          <p className="mt-4 text-center text-sm">
+            <Link to="/forgot-password" className="font-medium text-primary-600 hover:underline">
+              Forgot your password?
+            </Link>
+          </p>
         </div>
       </motion.div>
     </div>

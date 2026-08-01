@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Filter } from "lucide-react";
 import { api } from "@/lib/api";
@@ -34,7 +34,7 @@ export function AdminActivityPage() {
   const [filterClientId, setFilterClientId] = useState("");
   const [clients, setClients] = useState<{ id: number; email: string; name: string | null }[]>([]);
 
-  function load() {
+  const load = useCallback(() => {
     const params = new URLSearchParams();
     if (filterAction) params.set("action", filterAction);
     if (filterClientId) params.set("clientId", filterClientId);
@@ -43,7 +43,7 @@ export function AdminActivityPage() {
       .then((r) => setActivity(r.activity || []))
       .catch(console.error)
       .finally(() => setLoading(false));
-  }
+  }, [filterAction, filterClientId]);
 
   useEffect(() => {
     api<{ clients: { id: number; email: string; name: string | null }[] }>("/api/clients")
@@ -54,7 +54,7 @@ export function AdminActivityPage() {
   useEffect(() => {
     setLoading(true);
     load();
-  }, [filterAction, filterClientId]);
+  }, [load]);
 
   const columns = [
     {
@@ -94,7 +94,7 @@ export function AdminActivityPage() {
   ];
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 max-w-6xl">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Activity Log</h1>

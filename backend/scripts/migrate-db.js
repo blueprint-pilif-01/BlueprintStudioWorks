@@ -266,6 +266,67 @@ async function migrate() {
     `);
     console.log('  feedback');
 
+    // 17. analytics_events (privacy-conscious site analytics)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS analytics_events (
+        id BIGSERIAL PRIMARY KEY,
+        site_slug VARCHAR(100) NOT NULL,
+        event_type VARCHAR(40) NOT NULL DEFAULT 'pageview',
+        page_path TEXT,
+        page_url TEXT,
+        page_host VARCHAR(255),
+        page_title VARCHAR(255),
+        referrer TEXT,
+        referrer_host VARCHAR(255),
+        language VARCHAR(32),
+        device_type VARCHAR(32),
+        browser VARCHAR(64),
+        os VARCHAR(64),
+        country_code VARCHAR(2),
+        bot_detected BOOLEAN DEFAULT FALSE,
+        viewport_width INTEGER,
+        viewport_height INTEGER,
+        screen_width INTEGER,
+        screen_height INTEGER,
+        visitor_hash VARCHAR(64),
+        session_hash VARCHAR(64),
+        ip_hash VARCHAR(64),
+        event_data JSONB DEFAULT '{}',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    const analyticsColumns = [
+      ['site_slug', 'VARCHAR(100)'],
+      ['event_type', "VARCHAR(40) DEFAULT 'pageview'"],
+      ['page_path', 'TEXT'],
+      ['page_url', 'TEXT'],
+      ['page_host', 'VARCHAR(255)'],
+      ['page_title', 'VARCHAR(255)'],
+      ['referrer', 'TEXT'],
+      ['referrer_host', 'VARCHAR(255)'],
+      ['language', 'VARCHAR(32)'],
+      ['device_type', 'VARCHAR(32)'],
+      ['browser', 'VARCHAR(64)'],
+      ['os', 'VARCHAR(64)'],
+      ['country_code', 'VARCHAR(2)'],
+      ['bot_detected', 'BOOLEAN DEFAULT FALSE'],
+      ['viewport_width', 'INTEGER'],
+      ['viewport_height', 'INTEGER'],
+      ['screen_width', 'INTEGER'],
+      ['screen_height', 'INTEGER'],
+      ['visitor_hash', 'VARCHAR(64)'],
+      ['session_hash', 'VARCHAR(64)'],
+      ['ip_hash', 'VARCHAR(64)'],
+      ['event_data', "JSONB DEFAULT '{}'::jsonb"],
+      ['created_at', 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'],
+    ];
+    for (const [column, type] of analyticsColumns) {
+      await client.query(`ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS ${column} ${type}`);
+    }
+    await client.query(`UPDATE analytics_events SET event_data = '{}'::jsonb WHERE event_data IS NULL`);
+    await client.query(`UPDATE analytics_events SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL`);
+    console.log('  analytics_events');
+
     // Add site_url and site_label to client_sites (external URL support)
     try {
       const hasSiteUrl = await client.query(`
@@ -294,13 +355,74 @@ async function migrate() {
       console.warn('contract_invites.client_package_id:', e.message);
     }
 
+    // Electronic signature consent audit fields
+    try {
+      const hasConsent = await client.query(`
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'contract_submissions' AND column_name = 'electronic_consent'
+      `);
+      if (hasConsent.rows.length === 0) {
+        await client.query(`ALTER TABLE contract_submissions ADD COLUMN electronic_consent BOOLEAN NOT NULL DEFAULT FALSE`);
+        await client.query(`ALTER TABLE contract_submissions ADD COLUMN electronic_consent_at TIMESTAMP`);
+        console.log('  + contract_submissions.electronic_consent');
+      }
+    } catch (e) {
+      console.warn('contract_submissions.electronic_consent:', e.message);
+    }
+
+    // Admin personal signatures (Eges-style)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS admin_signatures (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label VARCHAR(120) NOT NULL DEFAULT 'Default',
+        signature_png BYTEA NOT NULL,
+        is_default BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    console.log('  admin_signatures');
+
+    // Year-based contract numbering (YYYY-NNNN)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS contract_year_counters (
+        year INTEGER PRIMARY KEY,
+        last_number INTEGER NOT NULL DEFAULT 0
+      )
+    `);
+    console.log('  contract_year_counters');
+
+    try {
+      await client.query(`ALTER TABLE contract_invites ALTER COLUMN contract_number TYPE VARCHAR(32)`);
+    } catch (e) {
+      if (!e.message.includes('already')) console.warn('contract_number widen:', e.message);
+    }
+
+    // 18. password_resets (one-time email reset tokens for admin + client)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS password_resets (
+        id SERIAL PRIMARY KEY,
+        user_type VARCHAR(10) NOT NULL CHECK (user_type IN ('admin', 'client')),
+        user_id INTEGER NOT NULL,
+        token_hash VARCHAR(64) UNIQUE NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        used_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    console.log('  password_resets');
+
     // Indexes
     const indexes = [
+      'CREATE INDEX IF NOT EXISTS idx_password_resets_token ON password_resets(token_hash)',
+      'CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_type, user_id)',
       'CREATE INDEX IF NOT EXISTS idx_client_invites_token ON client_invites(token)',
       'CREATE INDEX IF NOT EXISTS idx_client_sites_client ON client_sites(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_contract_invites_template ON contract_invites(template_id)',
       'CREATE INDEX IF NOT EXISTS idx_contract_invites_token ON contract_invites(token)',
       'CREATE INDEX IF NOT EXISTS idx_contract_submissions_invite ON contract_submissions(invite_id)',
+      'CREATE INDEX IF NOT EXISTS idx_admin_signatures_user ON admin_signatures(user_id)',
       'CREATE INDEX IF NOT EXISTS idx_notes_client ON notes(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_todos_client ON todos(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_packages_active ON packages(active)',
@@ -308,6 +430,9 @@ async function migrate() {
       'CREATE INDEX IF NOT EXISTS idx_project_milestones_client ON project_milestones(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_activity_log_client ON activity_log(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_activity_log_created ON activity_log(created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_analytics_events_site_created ON analytics_events(site_slug, created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_analytics_events_site_type_created ON analytics_events(site_slug, event_type, created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(site_slug, visitor_hash)',
     ];
     for (const q of indexes) {
       try {

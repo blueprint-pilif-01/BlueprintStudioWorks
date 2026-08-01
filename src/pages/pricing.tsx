@@ -1,32 +1,244 @@
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
-import { Check, Star } from "lucide-react"
+import { Check } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { formatCurrency } from "@/lib/utils"
-import { useLanguage } from "@/contexts/language-context"
+import { PageAmbient } from "@/components/layout/page-ambient"
+import { formatCurrency, cn } from "@/lib/utils"
 import { api } from "@/lib/api"
 import type { Package } from "@/hooks/use-api"
+import {
+  ENTRANCE_EASE,
+  useFixedPageReveal,
+} from "@/hooks/use-fixed-page-reveal"
+
+const ACCENT_CLASS =
+  "hero-tagline-accent font-accent font-normal italic leading-[0.92] pb-[0.08em]"
 
 const FALLBACK_PLANS = [
-  { id: "simple", name_ro: "Site Simplu", name_en: "Simple Website", badge_ro: "Site Simplu", badge_en: "Simple Website", price: 400, description_ro: "Pentru freelanceri, artiști, firme mici", description_en: "For freelancers, artists, and small businesses", features_ro: ["1-5 pagini (Home, About, Contact, Services)", "Design modern și responsive (desktop + mobil)", "Hero section cu CTA", "Formular de contact funcțional (trimite pe email)", "Integrare Google Maps / Social Media icons", "Optimizare SEO de bază (titluri, meta descrieri)", "Hosting 1 lună gratuit"], features_en: ["1-5 pages (Home, About, Contact, Services)", "Modern responsive design (desktop + mobile)", "Hero section with CTA", "Working contact form (delivers straight to email)", "Google Maps & social icon integration", "Basic SEO setup (titles, meta descriptions)", "1 month of hosting included"], is_popular: false },
-  { id: "complex", name_ro: "Site Complex", name_en: "Complex Website", badge_ro: "Site Complex", badge_en: "Complex Website", price: 750, description_ro: "Pentru firme medii, organizații, proiecte serioase", description_en: "For mid-sized companies, organizations, and serious projects", features_ro: ["5-15 pagini dinamice", "Blog / Noutăți cu panou de administrare simplu", "Galerii foto/video, carusele, testimoniale animate", "Formulare avansate (cerere ofertă, rezervări, upload fișiere)", "Optimizări SEO avansate (heading-uri, sitemap, schema.org)", "Integrare Google Analytics + Search Console", "Performanță ridicată (lazy loading, optimizare viteză)", "Include tot din Site Simplu"], features_en: ["5-15 dynamic pages", "Blog / News with a simple admin panel", "Photo/video galleries, carousels, animated testimonials", "Advanced forms (quotes, bookings, file uploads)", "Advanced SEO (headings, sitemap, schema.org)", "Google Analytics + Search Console integration", "High performance (lazy loading, speed optimizations)", "Includes everything from Simple Website"], is_popular: false },
-  { id: "complex-backend", name_ro: "Site Complex + Backend", name_en: "Complex Website + Backend", badge_ro: "Site Complex + Backend", badge_en: "Complex Website + Backend", price: 1200, description_ro: "Pentru proiecte care necesită funcționalități avansate", description_en: "For projects that demand advanced functionality", features_ro: ["Backend custom cu Node.js / Express", "Bază de date (PostgreSQL sau MongoDB)", "API-uri REST pentru integrări", "Autentificare și management utilizatori", "Dashboard pentru administrare conținut", "Sistem de notificări email automate", "Integrări externe (CRM, email marketing, etc.)", "Securitate avansată și backup automat", "Include tot din Site Complex"], features_en: ["Custom backend with Node.js / Express", "Database (PostgreSQL or MongoDB)", "REST APIs for integrations", "Authentication and user management", "Content management dashboard", "Automated email notification system", "External integrations (CRM, email marketing, etc.)", "Advanced security and automatic backups", "Includes everything from Complex Website"], is_popular: true },
-  { id: "ecommerce", name_ro: "E-commerce", name_en: "E-commerce", badge_ro: "E-commerce", badge_en: "E-commerce", price: 1600, description_ro: "Pentru magazine online și vânzări directe", description_en: "For online stores and direct sales", features_ro: ["Magazin online complet (produse nelimitate)", "Coș de cumpărături + checkout securizat", "Plăți integrate (Stripe, PayPal, card bancar)", "Gestionare stocuri și facturi", "Integrare livrare (curier, easybox, personalizată)", "Pagini personalizate pentru produse și categorii", "Conturi clienți și sistem de notificări email", "Include tot din Site Complex + Backend"], features_en: ["Full online store (unlimited products)", "Shopping cart + secure checkout", "Integrated payments (Stripe, PayPal, cards)", "Inventory and invoicing management", "Shipping integrations (courier, locker, custom)", "Custom product and category pages", "Customer accounts & email notification system", "Includes everything from Complex Website + Backend"], is_popular: false },
+  {
+    id: "simple",
+    name_en: "Simple Website",
+    price: 400,
+    description_en: "For freelancers, artists, and small businesses",
+    features_en: [
+      "1–5 pages (Home, About, Contact, Services)",
+      "Modern responsive design",
+      "Hero section with CTA",
+      "Working contact form",
+      "Google Maps & social icons",
+      "Basic SEO setup",
+      "1 month of hosting included",
+    ],
+    is_popular: false,
+  },
+  {
+    id: "complex",
+    name_en: "Complex Website",
+    price: 750,
+    description_en: "For mid-sized companies and serious projects",
+    features_en: [
+      "5–15 dynamic pages",
+      "Blog with simple admin panel",
+      "Galleries, carousels, testimonials",
+      "Advanced forms",
+      "Advanced SEO & schema.org",
+      "Google Analytics + Search Console",
+      "High performance optimizations",
+      "Includes everything from Simple Website",
+    ],
+    is_popular: false,
+  },
+  {
+    id: "complex-backend",
+    name_en: "Complex Website + Backend",
+    price: 1200,
+    description_en: "For projects that need advanced functionality",
+    features_en: [
+      "Custom Node.js / Express backend",
+      "PostgreSQL or MongoDB database",
+      "REST APIs for integrations",
+      "Authentication & user management",
+      "Content management dashboard",
+      "Automated email notifications",
+      "External integrations (CRM, etc.)",
+      "Includes everything from Complex Website",
+    ],
+    is_popular: true,
+  },
+  {
+    id: "ecommerce",
+    name_en: "E-commerce",
+    price: 1600,
+    description_en: "For online stores and direct sales",
+    features_en: [
+      "Full online store (unlimited products)",
+      "Shopping cart + secure checkout",
+      "Stripe, PayPal & card payments",
+      "Inventory and invoicing",
+      "Shipping integrations",
+      "Customer accounts & notifications",
+      "Includes Complex Website + Backend",
+    ],
+    is_popular: false,
+  },
 ]
 
 const FALLBACK_ADDONS = [
-  { name_ro: "Suport Premium", name_en: "Premium Support", price: 100, period: "month", description_ro: "Modificări nelimitate, asistență prioritară", description_en: "Unlimited updates, priority assistance", note_ro: "Prima lună GRATUITĂ. Abonamentul se plătește pe minimum 3 luni în avans", note_en: "First month FREE. Subscription billed at least 3 months in advance", original_price: null, is_discount: false, discount_label_ro: null, discount_label_en: null },
-  { name_ro: "Hosting", name_en: "Hosting", price: 30, period: "month", description_ro: "Hosting profesional pentru site-ul tău", description_en: "Professional hosting for your website", note_ro: null, note_en: null, original_price: null, is_discount: false, discount_label_ro: null, discount_label_en: null },
-  { name_ro: "Hosting + Suport Premium", name_en: "Hosting + Premium Support", price: 120, period: "month", description_ro: "Pachet complet: hosting + suport premium", description_en: "Full bundle: hosting + premium support", note_ro: null, note_en: null, original_price: 130, is_discount: true, discount_label_ro: "-€10 Reducere", discount_label_en: "-€10 Discount" },
-  { name_ro: "O zi de modificări", name_en: "One Day of Updates", price: 40, period: "day", description_ro: "O zi prestabilită dedicată pentru modificări majore", description_en: "A pre-scheduled day dedicated to major updates", note_ro: "Taxe suplimentare pot fi aplicate pentru modificări excesiv de complexe", note_en: "Additional fees may apply for extremely complex changes", original_price: null, is_discount: false, discount_label_ro: null, discount_label_en: null },
+  {
+    name_en: "Premium Support",
+    price: 100,
+    period: "month",
+    description_en: "Unlimited updates, priority assistance",
+    note_en: "First month FREE. Billed at least 3 months in advance",
+    original_price: null,
+    is_discount: false,
+    discount_label_en: null,
+  },
+  {
+    name_en: "Hosting",
+    price: 30,
+    period: "month",
+    description_en: "Professional hosting for your website",
+    note_en: null,
+    original_price: null,
+    is_discount: false,
+    discount_label_en: null,
+  },
+  {
+    name_en: "Hosting + Premium Support",
+    price: 120,
+    period: "month",
+    description_en: "Full bundle: hosting + premium support",
+    note_en: null,
+    original_price: 130,
+    is_discount: true,
+    discount_label_en: "-€10 Discount",
+  },
+  {
+    name_en: "One Day of Updates",
+    price: 40,
+    period: "day",
+    description_en: "A pre-scheduled day for major updates",
+    note_en: "Additional fees may apply for extremely complex changes",
+    original_price: null,
+    is_discount: false,
+    discount_label_en: null,
+  },
 ]
 
+function PlanPanel({
+  name,
+  description,
+  price,
+  features,
+  highlighted,
+  index,
+}: {
+  name: string
+  description: string
+  price: number
+  features: string[]
+  highlighted?: boolean
+  index: number
+}) {
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.08, duration: 0.65, ease: ENTRANCE_EASE }}
+      className={cn(
+        "flex h-full flex-col rounded-2xl border-2 p-5 sm:p-6 lg:p-7",
+        highlighted
+          ? "border-primary-500/35 bg-white/58 shadow-[0_12px_36px_-18px_rgba(0,208,255,0.35)]"
+          : "border-[#0f1730]/10 bg-white/45 hover:border-primary-500/20"
+      )}
+    >
+      <h3 className="font-display text-xl font-normal tracking-[-0.03em] text-[#0f1730]">
+        {name}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-[#0f1730]/52">{description}</p>
+      <p className="mt-4 font-display text-2xl tracking-[-0.03em] text-[#0f1730]">
+        Starting at {formatCurrency(price)}
+        <span className="ml-1 font-sans text-xs font-normal text-[#0f1730]/45">/ project</span>
+      </p>
+
+      <ul className="mt-5 flex-1 space-y-2.5">
+        {features.map((feature) => (
+          <li key={feature} className="flex items-start gap-2.5 text-sm text-[#0f1730]/58">
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-500" strokeWidth={2.5} />
+            <span>{feature}</span>
+          </li>
+        ))}
+      </ul>
+
+      <Link to="/contact" className="mt-6 block">
+        <Button variant="glass" className="w-full">
+          Choose
+        </Button>
+      </Link>
+    </motion.article>
+  )
+}
+
+function AddonPanel({
+  name,
+  description,
+  price,
+  period,
+  note,
+  discountLabel,
+  originalPrice,
+  index,
+}: {
+  name: string
+  description: string
+  price: number
+  period: string
+  note?: string | null
+  discountLabel?: string | null
+  originalPrice?: number | null
+  index: number
+}) {
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.35 + index * 0.07, duration: 0.6, ease: ENTRANCE_EASE }}
+      className="relative flex h-full flex-col rounded-2xl border-2 border-[#0f1730]/10 bg-white/45 p-5 sm:p-6 lg:p-7"
+    >
+      {discountLabel ? (
+        <span className="absolute -right-2 -top-2 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 px-2.5 py-0.5 text-[0.65rem] font-bold text-white shadow-md">
+          {discountLabel}
+        </span>
+      ) : null}
+      <h3 className="font-display text-lg font-normal tracking-[-0.02em] text-[#0f1730]">
+        {name}
+      </h3>
+      <p className="mt-2 text-sm text-[#0f1730]/52">{description}</p>
+      <div className="mt-4">
+        {originalPrice ? (
+          <p className="text-sm text-[#0f1730]/38 line-through">{formatCurrency(originalPrice)}</p>
+        ) : null}
+        <p className="font-display text-xl text-[#0f1730]">
+          {formatCurrency(price)}
+          <span className="ml-1 font-sans text-xs font-normal text-[#0f1730]/45">/ {period}</span>
+        </p>
+      </div>
+      {note ? <p className="mt-2 text-xs font-medium text-primary-600">{note}</p> : null}
+      <Link to="/contact" className="mt-auto pt-6">
+        <Button variant="glass" className="w-full">
+          Choose
+        </Button>
+      </Link>
+    </motion.article>
+  )
+}
+
 export function PricingPage() {
-  const { language, translate } = useLanguage()
   const [plans, setPlans] = useState<Package[]>([])
   const [addons, setAddons] = useState<Package[]>([])
+  const { rootRef, revealed, reduce } = useFixedPageReveal({ lateMorphReveal: true })
 
   useEffect(() => {
     api<{ packages: Package[] }>("/api/packages")
@@ -44,98 +256,62 @@ export function PricingPage() {
   const displayPlans = plans.length ? plans : (FALLBACK_PLANS as unknown as Package[])
   const displayAddons = addons.length ? addons : (FALLBACK_ADDONS as unknown as Package[])
 
-  const lang = language as "ro" | "en"
-  const nameKey = `name_${lang}` as keyof Package
-  const badgeKey = `badge_${lang}` as keyof Package
-  const descKey = `description_${lang}` as keyof Package
-  const featuresKey = `features_${lang}` as keyof Package
-  const noteKey = `note_${lang}` as keyof Package
-  const discountKey = `discount_label_${lang}` as keyof Package
-
   return (
-    <div className="relative">
-      <div className="container-custom py-20">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-12"
-        >
-          <h1 className="text-4xl md:text-6xl font-bold text-foreground mb-4">
-            {translate({ ro: "Pachete Detaliate", en: "Detailed Packages" })}
-          </h1>
-          <p className="text-lg md:text-xl text-muted max-w-3xl mx-auto">
-            {translate({
-              ro: "Alege pachetul potrivit pentru obiectivul tău. Toate includ design modern, performanță și implementare curată.",
-              en: "Choose the package that matches your goal. Every option includes modern design, performance, and clean implementation.",
-            })}
-          </p>
-        </motion.div>
+    <div
+      ref={rootRef}
+      className="relative min-h-[100dvh] bg-[#eef4fc] text-[#0f1730]"
+      data-page-transition-root
+    >
+      <PageAmbient />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+      <motion.div
+        initial={reduce ? false : { opacity: 0, y: 44 }}
+        animate={
+          revealed
+            ? { opacity: 1, y: 0 }
+            : reduce
+              ? { opacity: 0 }
+              : { opacity: 0, y: 44 }
+        }
+        transition={{ duration: reduce ? 0 : 0.8, ease: ENTRANCE_EASE }}
+        className="relative mx-auto w-full px-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-20 pt-[max(5.25rem,calc(env(safe-area-inset-top)+3.75rem))] md:px-8 lg:px-10 xl:px-14 2xl:px-16"
+      >
+        <motion.header
+          initial={{ opacity: 0, y: 28 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.75, ease: ENTRANCE_EASE }}
+          className="mb-12 max-w-3xl"
+        >
+          <p className="font-sans text-[0.68rem] font-medium uppercase tracking-[0.22em] text-[#0f1730]/38">
+            Pricing
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(2.5rem,6.5vw,4.25rem)] font-normal leading-[0.92] tracking-[-0.04em] text-[#0f1730]">
+            Packages built for{" "}
+            <span className={ACCENT_CLASS}>real projects.</span>
+          </h1>
+          <p className="mt-4 text-sm leading-relaxed text-[#0f1730]/55 sm:text-base">
+            Every site is unique. The final scope can shift depending on the needed
+            functionality, content, and visual direction; we&apos;ll define the best-fitting
+            solution together. These packages are initial pricing guidance and starting
+            points, not fixed final quotes.
+          </p>
+        </motion.header>
+
+        <div className="mb-16 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4 xl:gap-6">
           {displayPlans.map((plan, index) => {
-            const name = String(plan[nameKey] ?? plan.name_ro ?? plan.name_en ?? "")
-            const badge = String(plan[badgeKey] ?? plan.badge_ro ?? plan.badge_en ?? name)
-            const desc = String(plan[descKey] ?? plan.description_ro ?? plan.description_en ?? "")
-            const features = (plan[featuresKey] ?? plan.features_ro ?? plan.features_en ?? []) as string[]
-            const popular = plan.is_popular ?? false
+            const name = String(plan.name_en ?? plan.name_ro ?? "")
+            const desc = String(plan.description_en ?? plan.description_ro ?? "")
+            const features = (plan.features_en ?? plan.features_ro ?? []) as string[]
             return (
-              <motion.div
+              <PlanPanel
                 key={plan.id ?? plan.slug ?? index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.2, duration: 0.8 }}
-                className="relative"
-              >
-                {popular && (
-                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 z-10">
-                    <div className="bg-primary-500 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1">
-                      <Star className="w-3 h-3" />
-                      {translate({ ro: "Popular", en: "Popular" })}
-                    </div>
-                  </div>
-                )}
-                <Card className={`h-full flex flex-col ${popular ? 'ring-2 ring-primary-500 ring-opacity-50' : ''}`}>
-                  <CardHeader className="text-center pb-2">
-                    <div className="inline-block px-3 py-1 bg-white/50 backdrop-blur-sm rounded-full text-xs font-semibold text-foreground mb-3">
-                      {badge}
-                    </div>
-                    <h3 className="font-bold text-foreground mb-2" style={{ fontSize: "clamp(1.125rem, 3vw, 1.25rem)" }}>
-                      {name}
-                    </h3>
-                    <div className="font-bold text-foreground" style={{ fontSize: "clamp(1.5rem, 4vw, 1.875rem)" }}>
-                      {translate({ ro: "de la", en: "from" })} {formatCurrency(plan.price)}
-                      <span className="text-muted font-normal ml-1" style={{ fontSize: "clamp(0.75rem, 2vw, 0.875rem)" }}>
-                        / {translate({ ro: "proiect", en: "project" })}
-                      </span>
-                    </div>
-                    <p className="text-muted mt-2" style={{ fontSize: "clamp(0.75rem, 2vw, 0.875rem)" }}>
-                      {desc}
-                    </p>
-                  </CardHeader>
-                  <CardContent className="pt-4 flex-1 flex flex-col">
-                    <ul className="space-y-3 mb-6 flex-1">
-                      {features.map((feature, featureIndex) => (
-                        <motion.li
-                          key={featureIndex}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: (index * 0.2) + (featureIndex * 0.1), duration: 0.5 }}
-                          className="flex items-start gap-3 text-sm"
-                        >
-                          <Check className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />
-                          <span className="text-muted">{feature}</span>
-                        </motion.li>
-                      ))}
-                    </ul>
-                    <Link to="/contact" className="block mt-auto">
-                      <Button variant={popular ? "primary" : "glass"} className="w-full">
-                        {translate({ ro: "Alege", en: "Choose" })}
-                      </Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-              </motion.div>
+                name={name}
+                description={desc}
+                price={plan.price}
+                features={features}
+                highlighted={plan.is_popular ?? false}
+                index={index}
+              />
             )
           })}
         </div>
@@ -143,84 +319,53 @@ export function PricingPage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6, duration: 0.8 }}
-          className="mb-12"
+          transition={{ delay: 0.25, duration: 0.7, ease: ENTRANCE_EASE }}
+          className="mb-8"
         >
-          <h2 className="text-3xl font-bold text-foreground text-center mb-8">
-            {translate({ ro: "Opțiuni Suplimentare", en: "Additional Options" })}
+          <h2 className="font-display text-[clamp(1.75rem,4vw,2.5rem)] font-normal tracking-[-0.03em] text-[#0f1730]">
+            Additional options
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {displayAddons.map((service, index) => {
-              const name = String(service[nameKey] ?? service.name_ro ?? service.name_en ?? "")
-              const desc = String(service[descKey] ?? service.description_ro ?? service.description_en ?? "")
-              const periodRaw = service.period || "month"
-              const period = periodRaw === "month" ? (lang === "ro" ? "lună" : "month") : periodRaw === "day" ? (lang === "ro" ? "zi" : "day") : String(periodRaw)
-              const note = service[noteKey] ?? service.note_ro ?? service.note_en
-              const discount = service.is_discount ?? false
-              const discountLabel = String(service[discountKey] ?? service.discount_label_ro ?? service.discount_label_en ?? "")
-              return (
-                <motion.div
-                  key={service.id ?? service.slug ?? index}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.8 + (index * 0.1), duration: 0.8 }}
-                  className="relative"
-                >
-                  {discount && discountLabel && (
-                    <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 z-10">
-                      <div className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-3 py-1 rounded-full text-xs font-semibold shadow-lg">
-                        {discountLabel}
-                      </div>
-                    </div>
-                  )}
-                  <Card className={`h-full flex flex-col ${discount ? 'ring-2 ring-green-500 ring-opacity-50' : ''}`}>
-                    <CardHeader className="text-center pb-2">
-                      <h3 className="text-lg font-bold text-foreground mb-2">{name}</h3>
-                      <div className="flex flex-col items-center gap-1">
-                        {service.original_price && (
-                          <div className="text-lg text-muted line-through">
-                            {formatCurrency(service.original_price)}
-                          </div>
-                        )}
-                        <div className="text-2xl font-bold text-foreground">
-                          {formatCurrency(service.price)}
-                          <span className="text-sm text-muted font-normal ml-1">/{period}</span>
-                        </div>
-                      </div>
-                      <p className="text-sm text-muted mt-2">{desc}</p>
-                      {note && (
-                        <p className="text-xs text-primary-500 mt-2 font-medium">{note as string}</p>
-                      )}
-                    </CardHeader>
-                    <CardContent className="pt-4 flex-1 flex flex-col">
-                      <div className="flex-1" />
-                      <Link to="/contact" className="mt-auto">
-                        <Button className="w-full glass-button">
-                          {translate({ ro: "Alege", en: "Choose" })}
-                        </Button>
-                      </Link>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              )
-            })}
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1, duration: 0.8 }}
-          className="text-center"
-        >
-          <p className="text-muted text-sm max-w-3xl mx-auto">
-            {translate({
-              ro: "Toate pachetele includ: implementare responsive, SEO de bază, optimizare viteză, tracking (GA4) și handover clar.",
-              en: "Every package includes: responsive implementation, baseline SEO, speed optimization, tracking (GA4), and a clear handover.",
-            })}
+          <p className="mt-2 max-w-xl text-sm text-[#0f1730]/52">
+            Hosting, support, and maintenance. Add what you need after launch.
           </p>
         </motion.div>
-      </div>
+
+        <div className="mb-14 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4 xl:gap-6">
+          {displayAddons.map((service, index) => {
+            const periodRaw = service.period || "month"
+            const period =
+              periodRaw === "month" ? "month" : periodRaw === "day" ? "day" : String(periodRaw)
+            return (
+              <AddonPanel
+                key={service.id ?? service.slug ?? index}
+                name={String(service.name_en ?? service.name_ro ?? "")}
+                description={String(service.description_en ?? service.description_ro ?? "")}
+                price={service.price}
+                period={period}
+                note={service.note_en ?? service.note_ro}
+                discountLabel={service.discount_label_en ?? service.discount_label_ro}
+                originalPrice={service.original_price}
+                index={index}
+              />
+            )
+          })}
+        </div>
+
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5, duration: 0.6 }}
+          className="max-w-2xl text-sm leading-relaxed text-[#0f1730]/48"
+        >
+          Every package includes responsive implementation, baseline SEO, speed optimization,
+          tracking (GA4), and a clear handover. Prices are ballpark starting points and can
+          change as the project scope becomes clear. Not sure which fits?{" "}
+          <Link to="/contact" className="font-medium text-primary-600 underline-offset-2 hover:underline">
+            Start a brief
+          </Link>
+          .
+        </motion.p>
+      </motion.div>
     </div>
   )
 }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { MessageSquare, Send, CheckCircle, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { api } from "@/lib/api";
 
 type Feedback = {
@@ -28,18 +29,20 @@ export function DashboardSupportPage() {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
-  function load() {
+  const load = useCallback(() => {
     Promise.all([
       api<{ feedback: Feedback[] }>("/api/portal/feedback"),
       api<{ siteSlugs: string[] }>("/api/portal/my-sites"),
     ]).then(([fb, sites]) => {
       setFeedback(fb.feedback || []);
       setSiteSlugs(sites.siteSlugs || []);
-      if (sites.siteSlugs?.length && !siteSlug) setSiteSlug(sites.siteSlugs[0]);
+      if (sites.siteSlugs?.length) {
+        setSiteSlug((current) => current || sites.siteSlugs[0]);
+      }
     }).catch(console.error).finally(() => setLoading(false));
-  }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,13 +64,14 @@ export function DashboardSupportPage() {
   if (loading) return <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Feedback & Support</h1>
-        <p className="text-sm text-gray-500 mt-1">Send feedback about your site or ask for support.</p>
-      </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-4xl space-y-6">
+      <DashboardPageHeader
+        kicker="Client workspace"
+        title="Feedback & Support"
+        subtitle="Trimite feedback despre site-ul tău sau cere ajutor — răspundem rapid."
+      />
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-2 mb-4">
           <MessageSquare className="h-4 w-4 text-gray-400 dark:text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Send feedback</h2>
@@ -92,7 +96,7 @@ export function DashboardSupportPage() {
           </div>
           <div>
             <label className="text-xs font-medium text-gray-500">Message</label>
-            <Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe what you'd like changed, fixed, or improved..." rows={4} className="mt-1 !bg-gray-50 !border-gray-200" />
+            <Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe what you'd like changed, fixed, or improved..." rows={4} className="mt-1 !bg-gray-50 dark:!bg-gray-700 !border-gray-200 dark:!border-gray-600" />
           </div>
           <div className="flex items-center gap-3">
             <Button type="submit" size="sm" variant="primary" disabled={submitting || !message.trim()}>
@@ -109,7 +113,7 @@ export function DashboardSupportPage() {
           <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Your feedback history</h2>
           <div className="space-y-2">
             {feedback.map((fb) => (
-              <div key={fb.id} className="rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-4 shadow-sm">
+              <div key={fb.id} className="rounded-xl border border-white/55 bg-white/72 p-4 shadow-[0_8px_24px_rgba(15,23,48,0.05)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">

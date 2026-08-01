@@ -1,0 +1,11 @@
+Rocket ship 3D model
+
+Title: Rocket ship
+Author: Poly by Google
+Original source: https://poly.pizza/m/42PQqEaxb-P
+License: Creative Commons Attribution (CC BY 3.0)
+License URL: https://creativecommons.org/licenses/by/3.0/
+
+Attribution: "Rocket ship" by Poly by Google, licensed under CC BY 3.0.
+The model materials are overridden at runtime to match the Blueprint Studio
+Works visual identity.

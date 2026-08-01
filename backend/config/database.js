@@ -15,12 +15,13 @@ let dbWrapper = null;
 
 function createStatement(sql) {
   return {
+    // NOTE: never log `params` — they can contain PII (emails, names, tokens).
     get: async function (...params) {
       try {
         const result = await pool.query(sql, params);
         return result.rows[0] || undefined;
       } catch (err) {
-        console.error('SQL Error in get():', sql, params, err.message);
+        console.error('SQL Error in get():', sql, err.message);
         throw err;
       }
     },
@@ -29,7 +30,7 @@ function createStatement(sql) {
         const result = await pool.query(sql, params);
         return result.rows;
       } catch (err) {
-        console.error('SQL Error in all():', sql, params, err.message);
+        console.error('SQL Error in all():', sql, err.message);
         throw err;
       }
     },
@@ -41,7 +42,7 @@ function createStatement(sql) {
           lastInsertRowid: result.rows[0]?.id || 0,
         };
       } catch (err) {
-        console.error('SQL Error in run():', sql, params, err.message);
+        console.error('SQL Error in run():', sql, err.message);
         throw err;
       }
     },
@@ -63,7 +64,7 @@ function createDatabaseWrapper() {
 
 async function initDatabaseAsync() {
   if (dbWrapper) return dbWrapper;
-  console.log('Connecting to PostgreSQL (blueprint_sw)...');
+  console.log(`Connecting to PostgreSQL (${process.env.DB_NAME || 'blueprint_sw'})...`);
   try {
     const client = await pool.connect();
     console.log('Database connected');

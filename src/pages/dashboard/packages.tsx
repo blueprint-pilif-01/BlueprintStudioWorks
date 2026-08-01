@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import { Check, Star } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { dashPage } from "@/components/dashboard/dashboard-ui";
 import type { Package } from "@/hooks/use-api";
 
 type MyPackage = { id: number; status: string; package_id: number; slug: string; name_ro: string; price: number; period: string | null; created_at: string };
@@ -22,22 +24,36 @@ export function DashboardPackagesPage() {
     }).catch(console.error).finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>;
+  if (loading)
+    return (
+      <div className={dashPage}>
+        <div className="h-28 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-32 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
+          ))}
+        </div>
+      </div>
+    );
 
   const mySlugs = new Set(myPackages.map((p) => p.slug));
   const plans = packages.filter((p) => p.type === "plan");
   const addons = packages.filter((p) => p.type === "addon");
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8 max-w-6xl">
-      <h1 className="text-2xl font-bold text-gray-900">Packages</h1>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={dashPage}>
+      <DashboardPageHeader
+        kicker="Client workspace"
+        title="Packages"
+        subtitle="Pachetele tale active și serviciile disponibile pentru proiect."
+      />
 
       {myPackages.length > 0 && (
         <div>
           <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Your packages</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {myPackages.map((p) => (
-              <div key={p.id} className="flex items-center justify-between rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 px-5 py-4 shadow-sm">
+              <div key={p.id} className="flex items-center justify-between rounded-xl border border-white/55 bg-white/72 px-5 py-4 shadow-[0_8px_24px_rgba(15,23,48,0.05)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
                 <div>
                   <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{p.name_ro}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">{formatCurrency(p.price)}{p.period && ` / ${p.period}`}</p>
@@ -61,8 +77,8 @@ export function DashboardPackagesPage() {
                   <Star className="h-3 w-3" fill="currentColor" /> Popular
                 </span>
               )}
-              <p className="text-sm font-semibold text-gray-900">{p.name_ro}</p>
-              <p className="text-lg font-bold text-primary-600 mt-1">{formatCurrency(p.price)}<span className="text-xs font-normal text-gray-400"> / project</span></p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{p.name_ro}</p>
+              <p className="text-lg font-bold text-primary-600 dark:text-primary-400 mt-1">{formatCurrency(p.price)}<span className="text-xs font-normal text-gray-400 dark:text-gray-500"> / project</span></p>
               <ul className="mt-3 space-y-1">
                 {(p.features_ro || []).slice(0, 4).map((f, i) => (
                   <li key={i} className="flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">

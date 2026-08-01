@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { Globe, Check } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -45,13 +46,14 @@ export function AdminSitesManagePage() {
   if (loading) return <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Assign Sites</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Link client projects from your portfolio to their dashboard.</p>
-      </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-4xl space-y-6">
+      <DashboardPageHeader
+        kicker="Admin"
+        title="Assign Sites"
+        subtitle="Leagă proiectele din portofoliu de dashboard-ul clientului."
+      />
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Select client</label>
         <select
           value={selectedClient?.id ?? ""}
@@ -64,7 +66,7 @@ export function AdminSitesManagePage() {
       </div>
 
       {selectedClient && (
-        <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+        <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
           <div className="flex items-center gap-2 mb-4">
             <Globe className="h-4 w-4 text-gray-400 dark:text-gray-500" />
             <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Sites for {selectedClient.name || selectedClient.email}</h2>

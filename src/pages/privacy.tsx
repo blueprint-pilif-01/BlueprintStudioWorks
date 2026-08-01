@@ -1,8 +1,6 @@
-import { motion } from "framer-motion"
-import { Card, CardContent } from "@/components/ui/card"
-import { Link } from "react-router-dom"
-import { ArrowLeft } from "lucide-react"
-import { useLanguage } from "@/contexts/language-context"
+import { LegalPageShell } from "@/components/legal/legal-page-shell"
+
+const LANG = "en" as const
 
 const privacyContent = {
   ro: (
@@ -154,7 +152,6 @@ const privacyContent = {
           <li>Dreptul la restricționare și portabilitate</li>
           <li>Dreptul de a vă opune și de a retrage consimțământul</li>
         </ul>
-        <p className="text-muted leading-relaxed mt-2">Ne puteți contacta oricând la blueprintstudioworks@gmail.com sau +40 749 084 150; răspundem în maximum 30 de zile.</p>
       </section>
 
       <section>
@@ -336,7 +333,6 @@ const privacyContent = {
           <li>Objection to processing</li>
           <li>Withdrawal of consent</li>
         </ul>
-        <p className="text-muted leading-relaxed mt-2">Contact us at blueprintstudioworks@gmail.com or +40 749 084 150; we respond within 30 days.</p>
       </section>
 
       <section>
@@ -381,54 +377,21 @@ const privacyContent = {
 }
 
 export function PrivacyPage() {
-  const { language, translate } = useLanguage()
-  const formattedDate = new Date().toLocaleDateString(language === "ro" ? "ro-RO" : "en-US", {
+  const formattedDate = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
   })
 
   return (
-    <div className="relative">
-      <div className="container-custom py-20">
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6 }}
-          className="mb-8"
-        >
-          <Link to="/" className="inline-flex items-center gap-2 text-muted hover:text-foreground transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-            {translate({ ro: "Înapoi la pagina principală", en: "Back to the main page" })}
-          </Link>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-12"
-        >
-          <h1 className="font-bold text-foreground mb-4" style={{ fontSize: "clamp(2rem, 6vw, 3.75rem)" }}>
-            {translate({ ro: "Politica de Confidențialitate", en: "Privacy Policy" })}
-          </h1>
-          <p className="text-lg text-muted max-w-3xl mx-auto">
-            {translate({ ro: "Ultima actualizare:", en: "Last updated:" })} {formattedDate}
-          </p>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.8 }}
-        >
-          <Card className="glass rounded-3xl shadow-2xl">
-            <CardContent className="p-8 md:p-12 space-y-8">
-              {language === "ro" ? privacyContent.ro : privacyContent.en}
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-    </div>
+    <LegalPageShell
+      eyebrow="Legal"
+      title="Privacy"
+      titleAccent="Policy."
+      updatedLabel="Last updated:"
+      formattedDate={formattedDate}
+    >
+      {privacyContent[LANG]}
+    </LegalPageShell>
   )
 }

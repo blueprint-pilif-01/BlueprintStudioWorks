@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "db:migrate": "node scripts/migrate-db.js",
     "db:seed-admin": "node scripts/seed-admin.js",
+    "db:seed-dev": "node scripts/seed-dev-accounts.js",
     "db:seed-packages": "node scripts/seed-packages.js"
   },
   "dependencies": {
@@ -16,9 +17,10 @@
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "express-rate-limit": "^7.1.5",
+    "helmet": "^8.2.0",
     "jsonwebtoken": "^9.0.2",
-    "multer": "^1.4.5-lts.1",
-    "nodemailer": "^8.0.2",
+    "node-html-parser": "^8.0.2",
+    "nodemailer": "^9.0.1",
     "pdf-lib": "^1.17.1",
     "pg": "^8.11.3"
   },

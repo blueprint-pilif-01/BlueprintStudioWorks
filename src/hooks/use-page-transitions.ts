@@ -40,7 +40,8 @@ export function usePageTransitions() {
         const sameOrigin = url.origin === window.location.origin
         const hashOnly = url.pathname === location.pathname && url.hash && !url.search
         const newTab = a.target === '_blank' || a.hasAttribute('download')
-        return sameOrigin && !hashOnly && !newTab
+        const public3d = url.pathname === '/' || url.pathname === '/contact'
+        return sameOrigin && !hashOnly && !newTab && !public3d
       } catch {
         return false
       }

@@ -4,9 +4,9 @@ import { Mail, Phone, MapPin, Instagram } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 
 const navigation = [
+  { label: { ro: "Proces", en: "Process" }, href: "/process" },
   { label: { ro: "Portofoliu", en: "Portfolio" }, href: "/portfolio" },
   { label: { ro: "Pachete", en: "Packages" }, href: "/pricing" },
-  { label: { ro: "Site Tracker", en: "Site Tracker" }, href: "/tracker" },
   { label: { ro: "Contact", en: "Contact" }, href: "/contact" },
 ] as const
 

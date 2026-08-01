@@ -19,5 +19,12 @@ export default tseslint.config([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // This project intentionally exports hooks/constants beside components for
+      // shared route animation state. That is a dev Fast Refresh preference, not
+      // a production correctness rule.
+      'react-refresh/only-export-components': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
   },
 ])

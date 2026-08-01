@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { motion } from "framer-motion"
 import { Send, CheckCircle, AlertCircle } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import type { VariantProps } from "class-variance-authority"
 import { useLanguage } from "@/contexts/language-context"
 
 interface FormSubmitProps {
@@ -12,6 +13,9 @@ interface FormSubmitProps {
   errorText?: string
   className?: string
   disabled?: boolean
+  submitButtonClassName?: string
+  submitVariant?: VariantProps<typeof buttonVariants>["variant"]
+  onSuccess?: () => void
 }
 
 export function FormSubmit({
@@ -21,7 +25,10 @@ export function FormSubmit({
   successText,
   errorText,
   className = "",
-  disabled = false
+  disabled = false,
+  submitButtonClassName,
+  submitVariant = "primary",
+  onSuccess,
 }: FormSubmitProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
@@ -53,7 +60,8 @@ export function FormSubmit({
     try {
       const formData = new FormData(form)
       await onSubmit(formData)
-      
+
+      onSuccess?.()
       setIsSubmitted(true)
       
       // Reset form after 3 seconds
@@ -111,9 +119,9 @@ export function FormSubmit({
           <Button
             type="submit"
             size="lg"
-            variant="glass"
+            variant={submitVariant}
             disabled={disabled || isSubmitting}
-            className="w-full"
+            className={submitButtonClassName ?? "w-full"}
           >
             {isSubmitting ? (
               <motion.div

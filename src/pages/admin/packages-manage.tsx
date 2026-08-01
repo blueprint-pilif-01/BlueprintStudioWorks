@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -28,11 +29,12 @@ export function AdminPackagesManagePage() {
   const addons = packages.filter((p) => p.type === "addon");
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8 max-w-5xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Packages</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Edit names, descriptions, features, and prices. Changes update the public pricing page.</p>
-      </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-5xl space-y-8">
+      <DashboardPageHeader
+        kicker="Admin"
+        title="Packages"
+        subtitle="Editează nume, descrieri, beneficii și prețuri — se reflectă pe pagina publică de prețuri."
+      />
 
       <div>
         <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Plans</h2>

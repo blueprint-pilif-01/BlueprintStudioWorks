@@ -94,11 +94,15 @@ export function AcceptInvitePage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="••••••••••"
               required
-              minLength={6}
+              minLength={10}
+              autoComplete="new-password"
               className="mt-1"
             />
+            <p className="mt-1 text-xs text-muted">
+              At least 10 characters. Passwords found in known data breaches are rejected.
+            </p>
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>

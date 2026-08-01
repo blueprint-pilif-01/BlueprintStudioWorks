@@ -13,6 +13,7 @@ function isPlaceholder(value) {
   return !normalized ||
     normalized.includes('change_me') ||
     normalized.includes('paste_gmail_app_password_here') ||
+    normalized.includes('paste_gmail_app_password') ||
     normalized.includes('your-gmail-app-password') ||
     normalized.includes('your-email');
 }
@@ -112,15 +113,19 @@ async function verifyEmailTransport() {
  * Send an email. THROWS when SMTP is not configured or the send fails,
  * so callers can report the truth instead of pretending it worked.
  */
-async function sendEmail(to, subject, html) {
+async function sendEmail(to, subject, html, options = {}) {
   const transport = await getTransporter();
   if (!transport) {
     const err = new Error('Email is not configured (set SMTP_HOST, SMTP_USER, SMTP_PASS in backend/.env)');
     err.code = 'EMAIL_NOT_CONFIGURED';
     throw err;
   }
+  const { attachments } = options;
+  // Strip CR/LF from the subject so user-supplied values (e.g. a contact-form
+  // name folded into the subject) cannot inject extra email headers.
+  const safeSubject = String(subject || '').replace(/[\r\n]+/g, ' ').trim();
   try {
-    const info = await transport.sendMail({ from: getFrom(), to, subject, html });
+    const info = await transport.sendMail({ from: getFrom(), to, subject: safeSubject, html, attachments });
     console.log(`[email] Sent "${subject}" to ${to} (${info.messageId})`);
     return info;
   } catch (err) {
@@ -135,9 +140,9 @@ async function sendEmail(to, subject, html) {
  * break the business operation (contract creation, package assignment...).
  * Logs the failure and returns false instead of throwing.
  */
-async function sendEmailSafe(to, subject, html) {
+async function sendEmailSafe(to, subject, html, options = {}) {
   try {
-    await sendEmail(to, subject, html);
+    await sendEmail(to, subject, html, options);
     return true;
   } catch (err) {
     console.error(`[email] (non-fatal) Could not send "${subject}" to ${to}: ${err.message}`);

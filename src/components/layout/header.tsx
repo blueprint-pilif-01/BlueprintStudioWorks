@@ -9,7 +9,7 @@ import { useLanguage } from "@/contexts/language-context"
 import type { Language } from "@/contexts/language-context"
 
 const navigation = [
-  { label: { ro: "Despre", en: "About" }, href: "/about" },
+  { label: { ro: "Proces", en: "Process" }, href: "/process" },
   { label: { ro: "Portofoliu", en: "Portfolio" }, href: "/portfolio" },
   { label: { ro: "Pachete", en: "Packages" }, href: "/pricing" },
   { label: { ro: "The Blueprint", en: "The Blueprint" }, href: "/login" },

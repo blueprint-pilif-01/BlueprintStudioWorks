@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { MessageSquare, Globe, Send, CheckCircle, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,11 +58,12 @@ export function AdminFeedbackPage() {
   const resolvedCount = feedback.filter((f) => f.status === "resolved").length;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 max-w-5xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Client Feedback</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">View and respond to feedback from your clients.</p>
-      </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-5xl space-y-6">
+      <DashboardPageHeader
+        kicker="Admin"
+        title="Client Feedback"
+        subtitle="Vezi și răspunde la feedback-ul primit de la clienți."
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard title="Total Feedback" value={feedback.length} icon={MessageSquare} variant="primary" />

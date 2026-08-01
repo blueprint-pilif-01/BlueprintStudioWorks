@@ -1,0 +1,12 @@
+Rotary phone 3D model
+
+Title: rotary phone
+Author: tailsluver29
+Original source: https://sketchfab.com/3d-models/rotary-phone-f5461e046f6d42368ef22f36382195a3
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License URL: https://creativecommons.org/licenses/by/4.0/
+
+The GLB used in this project was obtained through the official AllenAI Objaverse dataset mirror:
+https://huggingface.co/datasets/allenai/objaverse
+
+The model materials are overridden at runtime to match the Blueprint Studio Works visual identity.

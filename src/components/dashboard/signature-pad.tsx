@@ -17,17 +17,18 @@ export function SignaturePad({ onCapture, className }: SignaturePadProps) {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    // The 2D context is already scaled by devicePixelRatio (see resize()), so we
+    // draw in CSS pixels. Multiplying by canvas.width/rect.width here would
+    // double-apply DPR and push strokes off-canvas on HiDPI screens.
     if ("touches" in e) {
       return {
-        x: (e.touches[0].clientX - rect.left) * scaleX,
-        y: (e.touches[0].clientY - rect.top) * scaleY,
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top,
       };
     }
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
     };
   }, []);
 
@@ -61,7 +62,9 @@ export function SignaturePad({ onCapture, className }: SignaturePadProps) {
       try {
         const dataUrl = canvas.toDataURL("image/png");
         if (dataUrl && dataUrl.length > 100) onCapture(dataUrl);
-      } catch (_) {}
+      } catch {
+        return;
+      }
     }
   }, [onCapture]);
 
@@ -111,6 +114,7 @@ export function SignaturePad({ onCapture, className }: SignaturePadProps) {
         <canvas
           ref={canvasRef}
           className="w-full h-40 touch-none cursor-crosshair block"
+          data-cursor="native"
           onMouseDown={startDraw}
           onMouseMove={isDrawing ? draw : undefined}
           onMouseUp={endDraw}

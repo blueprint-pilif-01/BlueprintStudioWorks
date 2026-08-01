@@ -10,6 +10,25 @@ import {
 const TOKEN_KEY = "blueprint_token";
 const USER_KEY = "blueprint_user";
 
+function clearStoredAuth() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+function isJwtExpired(token: string) {
+  try {
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart) return true;
+    const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (!payload.exp) return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 type User = {
   id: number;
   email: string;
@@ -49,6 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userJson = localStorage.getItem(USER_KEY);
     if (token && userJson) {
       try {
+        if (isJwtExpired(token)) {
+          clearStoredAuth();
+          setState((s) => ({ ...s, isLoading: false }));
+          return;
+        }
+
         const user = JSON.parse(userJson) as User;
         setState({
           user,
@@ -60,8 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         return;
       } catch {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
+        clearStoredAuth();
       }
     }
     setState((s) => ({ ...s, isLoading: false }));
@@ -85,8 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    clearStoredAuth();
     setState({
       user: null,
       token: null,
@@ -96,6 +119,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isClient: false,
     });
   }, []);
+
+  useEffect(() => {
+    window.addEventListener("blueprint-auth:unauthorized", logout);
+    return () => window.removeEventListener("blueprint-auth:unauthorized", logout);
+  }, [logout]);
 
   const setUser = useCallback((user: User) => {
     setState((s) => ({

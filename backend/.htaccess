@@ -1,0 +1,26 @@
+# Apache + Phusion Passenger (Node.js) for api.blueprint-studio-works.ro
+# Upload backend/ to the API subdomain document root, then adjust paths below if needed.
+
+PassengerEnabled on
+PassengerAppType node
+PassengerStartupFile server.js
+
+# cPanel Node.js selector often sets this automatically — uncomment if needed:
+# PassengerNodejs /home/USERNAME/nodevenv/api.blueprint-studio-works.ro/VERSION/bin/node
+
+SetEnv NODE_ENV production
+
+# CORS fallback for static/error responses (Express still handles API CORS when running)
+<IfModule mod_headers.c>
+  SetEnvIf Origin "^https://(www\.)?blueprint-studio-works\.ro$" CORS_ORIGIN=$0
+  SetEnvIf Origin "^https://(www\.)?blueprintstudioworks\.ro$" CORS_ORIGIN=$0
+  Header always set Access-Control-Allow-Origin "%{CORS_ORIGIN}e" env=CORS_ORIGIN
+  Header always set Access-Control-Allow-Credentials "true" env=CORS_ORIGIN
+  Header always set Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" env=CORS_ORIGIN
+  Header always set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With" env=CORS_ORIGIN
+</IfModule>
+
+# Rewrite all requests to Passenger (except existing files)
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ / [QSA,L]

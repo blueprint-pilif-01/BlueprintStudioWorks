@@ -17,8 +17,20 @@ const pool = new Pool({
 });
 
 async function seed() {
-  const email = process.env.ADMIN_EMAIL || process.argv[2] || 'admin@blueprint.studio';
-  const password = process.env.ADMIN_PASSWORD || process.argv[3] || 'Admin123!@#Blueprint';
+  const email = process.env.ADMIN_EMAIL || process.argv[2];
+  const password = process.env.ADMIN_PASSWORD || process.argv[3];
+
+  // No hardcoded credentials — a default password baked into the repo is a
+  // known credential anyone can read.
+  if (!email || !password) {
+    console.error('Usage: ADMIN_EMAIL and ADMIN_PASSWORD must be set (env or args).');
+    console.error('  node scripts/seed-admin.js <email> <password>');
+    process.exit(1);
+  }
+  if (password.length < 10) {
+    console.error('Refusing to seed: admin password must be at least 10 characters.');
+    process.exit(1);
+  }
 
   const hash = await bcrypt.hash(password, 12);
   const client = await pool.connect();

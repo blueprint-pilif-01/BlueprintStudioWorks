@@ -11,7 +11,13 @@ RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteCond %{HTTP_HOST} ^www\.(.*)$ [NC]
 RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
 
-# Handle React Router - redirect all requests to index.html
+# Do not rewrite missing static assets to index.html. Returning HTML for
+# missing images/scripts causes broken previews and strict MIME errors.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule \.(js|mjs|css|png|jpe?g|gif|webp|svg|avif|ico|bmp|mp4|webm|mov|ogg|mp3|wav|woff2?|ttf|otf|eot|pdf|json|webmanifest)$ - [R=404,L,NC]
+
+# Handle React Router - redirect all route requests to index.html
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ /index.html [L]
@@ -60,7 +66,17 @@ RewriteRule ^(.*)$ /index.html [L]
   
   # Permissions Policy
   Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
-  
+
+  # HSTS — force HTTPS for a year (the site already redirects http->https above).
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+  # Content-Security-Policy — shipped in REPORT-ONLY first so it cannot break the
+  # live site. Violations show in the browser console (no blocking). Once you've
+  # confirmed the app loads clean for a few days, ENFORCE it by renaming the
+  # header below to "Content-Security-Policy" (drop "-Report-Only").
+  # If the API/analytics hosts change, update connect-src accordingly.
+  Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.blueprint-studio-works.ro https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+
   # Cache Control
   <FilesMatch "\.(js|css|png|jpg|jpeg|gif|webp|svg|woff|woff2)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
@@ -73,4 +89,3 @@ Options -Indexes
 # Custom error pages
 ErrorDocument 404 /index.html
 ErrorDocument 500 /index.html
-

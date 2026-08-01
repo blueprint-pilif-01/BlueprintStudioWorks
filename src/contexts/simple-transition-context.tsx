@@ -16,6 +16,7 @@ export function SimpleTransitionProvider({ children }: SimpleTransitionProviderP
   const transition = useSimpleTransitions()
 
   useEffect(() => {
+    const listenerOptions: AddEventListenerOptions = { capture: true }
     const onClick = (e: MouseEvent) => {
       // Ignore modified clicks or already handled
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -38,8 +39,8 @@ export function SimpleTransitionProvider({ children }: SimpleTransitionProviderP
       transition.navigateWithTransition(next)
     }
     // Use capture phase so we intercept before React Router's Link stops propagation
-    document.addEventListener('click', onClick, { capture: true })
-    return () => document.removeEventListener('click', onClick, { capture: true } as any)
+    document.addEventListener('click', onClick, listenerOptions)
+    return () => document.removeEventListener('click', onClick, listenerOptions)
   }, [transition])
 
   return (

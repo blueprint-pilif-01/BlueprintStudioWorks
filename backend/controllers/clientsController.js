@@ -4,6 +4,33 @@ const { logActivity } = require('../lib/activity');
 const { sendEmailSafe } = require('../lib/email');
 const templates = require('../lib/email-templates');
 
+function slugifySite(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/\.[a-z]{2,}(\/.*)?$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+async function uniqueSiteSlug(db, clientId, preferredSlug) {
+  const base = slugifySite(preferredSlug) || `site-${Date.now()}`;
+  let slug = base;
+  let suffix = 2;
+
+  while (true) {
+    const existing = await db.prepare(
+      `SELECT id FROM client_sites WHERE client_id = $1 AND site_slug = $2`
+    ).get(parseInt(clientId), slug);
+    if (!existing) return slug;
+    slug = `${base}-${suffix++}`;
+  }
+}
+
 exports.stats = async (req, res) => {
   try {
     const db = getDatabase();
@@ -160,18 +187,18 @@ exports.assignSites = async (req, res) => {
 exports.addSiteUrl = async (req, res) => {
   try {
     const { clientId } = req.params;
-    const { url, label } = req.body;
+    const { url, label, slug } = req.body;
     if (!url || typeof url !== 'string') return res.status(400).json({ error: 'url is required' });
 
     const db = getDatabase();
-    const slug = `ext-${Date.now()}`;
+    const siteSlug = await uniqueSiteSlug(db, clientId, slug || label || url);
     await db.prepare(
       `INSERT INTO client_sites (client_id, site_slug, site_url, site_label) VALUES ($1, $2, $3, $4)`
-    ).run(parseInt(clientId), slug, url.trim(), (label || '').trim() || null);
+    ).run(parseInt(clientId), siteSlug, url.trim(), (label || '').trim() || null);
 
     const row = await db.prepare(
       `SELECT id, site_slug, site_url, site_label FROM client_sites WHERE client_id = $1 AND site_slug = $2`
-    ).get(parseInt(clientId), slug);
+    ).get(parseInt(clientId), siteSlug);
 
     res.status(201).json({ site: row });
   } catch (err) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, Circle, Loader2, Target } from "lucide-react";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { api } from "@/lib/api";
 
 type Milestone = {
@@ -31,13 +32,14 @@ export function DashboardProgressPage() {
   const progressPercent = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Project Progress</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Track your project milestones and progress.</p>
-      </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-3xl space-y-8">
+      <DashboardPageHeader
+        kicker="Client workspace"
+        title="Project Progress"
+        subtitle="Urmărește etapele proiectului și cât s-a finalizat."
+      />
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-6 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-6 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-3 mb-2">
           <Target className="h-5 w-5 text-primary-500 dark:text-primary-400" />
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Overall progress</span>

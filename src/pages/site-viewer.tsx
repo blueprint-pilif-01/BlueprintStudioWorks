@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils"
 
 type SiteViewerLocationState = {
   siteName?: SiteIdentifier
+  returnTo?: string
+  returnLabel?: { ro: string; en: string }
 }
 
 const isSiteIdentifier = (value: string | null): value is SiteIdentifier => {
@@ -70,6 +72,11 @@ export function SiteViewerPage() {
   const location = useLocation()
   const locationState = (location.state as SiteViewerLocationState) || null
   const incomingSiteName = locationState?.siteName
+  const returnTo = locationState?.returnTo ?? "/admin/sites"
+  const returnLabel = locationState?.returnLabel ?? {
+    ro: "Înapoi la admin",
+    en: "Back to admin",
+  }
 
   const [siteName, setSiteName] = useState<SiteIdentifier | "">(() => {
     if (incomingSiteName) return incomingSiteName
@@ -251,7 +258,7 @@ export function SiteViewerPage() {
           <h1 className="text-2xl font-bold mb-4">
             {translate({ ro: "Acces invalid", en: "Invalid access" })}
           </h1>
-          <Link to="/tracker">
+          <Link to="/admin/sites">
             <Button>
               <ArrowLeft className="w-4 h-4 mr-2" />
               {translate({ ro: "Înapoi", en: "Go back" })}
@@ -274,9 +281,9 @@ export function SiteViewerPage() {
         className="absolute top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur border-b border-border"
       >
         <div className="container-custom py-3 flex flex-wrap items-center gap-3 justify-between">
-          <Link to="/tracker" className="inline-flex items-center gap-2 text-muted hover:text-foreground transition-colors">
+          <Link to={returnTo} className="inline-flex items-center gap-2 text-muted hover:text-foreground transition-colors">
             <ArrowLeft className="w-4 h-4" />
-            {translate({ ro: "Înapoi la tracker", en: "Back to tracker" })}
+            {translate(returnLabel)}
           </Link>
           <div className="text-sm font-medium">
             {siteName}

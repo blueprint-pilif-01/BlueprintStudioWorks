@@ -107,10 +107,38 @@
       "todos": []
     },
     {
+      "name": "IMB Romania",
+      "slug": "imbromania",
+      "codes": ["imbromania"],
+      "sourceDir": "../IMBRomania/dist",
+      "todos": []
+    },
+    {
       "name": "La Calul Alb",
       "slug": "calulalb",
       "codes": ["calulAlb"],
       "sourceDir": "../CalulAlb/dist",
+      "todos": []
+    },
+    {
+      "name": "Lucas & Amélie",
+      "slug": "lucasamelie",
+      "codes": ["lucasAmelie"],
+      "sourceDir": "../LucasAmelie/dist",
+      "todos": []
+    },
+    {
+      "name": "LuxOutlet",
+      "slug": "luxoutlet",
+      "codes": ["luxoutlet"],
+      "sourceDir": "../LuxOutlet/dist",
+      "todos": []
+    },
+    {
+      "name": "Raymond Producție",
+      "slug": "raymondshoes",
+      "codes": ["raymondShoes"],
+      "sourceDir": "../RaymondShoes/dist",
       "todos": []
     }
   ]

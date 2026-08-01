@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Testimonial = {
   quote: string;
@@ -21,29 +21,32 @@ export function AnimatedTestimonials({
   autoplay = false,
 }: AnimatedTestimonialsProps) {
   const [active, setActive] = useState(0);
+  const testimonialCount = testimonials.length;
 
-  const handleNext = () => {
-    setActive((prev) => (prev + 1) % testimonials.length);
-  };
+  const handleNext = useCallback(() => {
+    setActive((prev) => (prev + 1) % testimonialCount);
+  }, [testimonialCount]);
 
-  const handlePrev = () => {
-    setActive((prev) => (prev - 1 + testimonials.length) % testimonials.length);
-  };
+  const handlePrev = useCallback(() => {
+    setActive((prev) => (prev - 1 + testimonialCount) % testimonialCount);
+  }, [testimonialCount]);
 
   const isActive = (index: number) => {
     return index === active;
   };
 
   useEffect(() => {
-    if (autoplay) {
+    if (autoplay && testimonialCount > 1) {
       const interval = setInterval(handleNext, 5000);
       return () => clearInterval(interval);
     }
-  }, [autoplay]);
+  }, [autoplay, handleNext, testimonialCount]);
 
   const randomRotateY = () => {
     return Math.floor(Math.random() * 21) - 10;
   };
+
+  if (testimonialCount === 0) return null;
 
   return (
     <div className="mx-auto max-w-sm px-4 py-20 font-sans antialiased md:max-w-4xl md:px-8 lg:px-12">

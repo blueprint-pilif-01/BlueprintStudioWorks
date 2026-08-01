@@ -1,494 +1,466 @@
-import { useState } from "react"
-import { motion } from "framer-motion"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
+import { useLayoutEffect, useRef, useState, useEffect } from "react"
+import { motion, useReducedMotion } from "framer-motion"
+import { ArrowUpRight, Check, Instagram, Mail, MapPin, Phone } from "lucide-react"
 import { FormSubmit } from "@/components/ui/form-submit"
-import { Star, Calculator, Euro, Sparkles } from "lucide-react"
-import { formatCurrency } from "@/lib/utils"
-import { useLanguage } from "@/contexts/language-context"
+import { buttonVariants } from "@/components/ui/button"
+import { PageAmbient } from "@/components/layout/page-ambient"
+import { cn } from "@/lib/utils"
+import {
+  ENTRANCE_EASE,
+  useFixedPageReveal,
+} from "@/hooks/use-fixed-page-reveal"
+import {
+  packageOptions,
+  submitContactForm,
+} from "@/lib/contact-form"
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001"
+const LANG = "en" as const
 
-type PackageOption = {
-  value: string
-  label: { ro: string; en: string }
-  price: number
-  description?: { ro: string; en: string }
-  popular?: boolean
-}
+const ACCENT_CLASS =
+  "hero-tagline-accent font-accent font-normal italic leading-[0.92] pb-[0.08em]"
 
-type ExtraService = {
-  value: string
-  label: { ro: string; en: string }
-  price: number
-  period: { ro: string; en: string }
-  originalPrice?: number
-  note?: { ro: string; en: string }
-}
-
-const packageOptions: PackageOption[] = [
-  { value: "", label: { ro: "Nu sunt sigur încă", en: "Not sure yet" }, price: 0 },
-  { value: "simple", label: { ro: "Site Simplu", en: "Simple Website" }, price: 400, description: { ro: "Pentru freelanceri, artiști, firme mici", en: "For freelancers, artists, and small businesses" } },
-  { value: "complex", label: { ro: "Site Complex", en: "Complex Website" }, price: 750, description: { ro: "Pentru firme medii, organizații, proiecte serioase", en: "For mid-sized companies, organizations, and serious projects" } },
-  { value: "complex-backend", label: { ro: "Site Complex + Backend", en: "Complex Website + Backend" }, price: 1200, description: { ro: "Pentru proiecte care necesită funcționalități avansate", en: "For projects that need advanced functionality" }, popular: true },
-  { value: "ecommerce", label: { ro: "E-commerce", en: "E-commerce" }, price: 1600, description: { ro: "Pentru magazine online și vânzări directe", en: "For online stores and direct sales" } },
-  { value: "custom", label: { ro: "Personalizat", en: "Custom" }, price: 0, description: { ro: "Preț negociabil în funcție de complexitate", en: "Price negotiated based on complexity" } },
+const contactLinks = [
+  {
+    icon: Mail,
+    label: "Email",
+    value: "blueprintstudioworks@gmail.com",
+    href: "mailto:blueprintstudioworks@gmail.com",
+  },
+  {
+    icon: Phone,
+    label: "Phone",
+    value: "+40 749 084 150",
+    href: "tel:+40749084150",
+  },
+  {
+    icon: MapPin,
+    label: "Location",
+    value: "Timișoara, Romania",
+    href: "https://maps.google.com/?q=Timi%C8%99oara%2C%20Rom%C3%A2nia",
+  },
+  {
+    icon: Instagram,
+    label: "Instagram",
+    value: "@blueprint_studio_works",
+    href: "https://www.instagram.com/blueprint_studio_works/",
+  },
 ] as const
 
-const additionalServices: ExtraService[] = [
-  { value: "hosting", label: { ro: "Hosting", en: "Hosting" }, price: 30, period: { ro: "lună", en: "month" } },
-  { value: "support", label: { ro: "Suport Premium", en: "Premium Support" }, price: 100, period: { ro: "lună", en: "month" }, note: { ro: "Prima lună GRATUITĂ", en: "First month FREE" } },
-  { value: "combo", label: { ro: "Hosting + Suport Premium", en: "Hosting + Premium Support" }, price: 120, period: { ro: "lună", en: "month" }, originalPrice: 130, note: { ro: "Reducere €10/lună", en: "€10/month discount" } },
-] as const
+function ContactIcon({ icon: Icon }: { icon: typeof Mail }) {
+  return (
+    <Icon
+      className="mt-0.5 h-4 w-4 shrink-0 text-white drop-shadow-[0_0_0.5px_rgba(15,23,48,0.85),0_1px_4px_rgba(15,23,48,0.28)]"
+      strokeWidth={1.75}
+    />
+  )
+}
+
+function TermsCheckbox({
+  id,
+  children,
+}: {
+  id: string
+  children: React.ReactNode
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex max-w-lg cursor-pointer items-start gap-3 text-xs leading-relaxed text-[#0f1730]/55 sm:text-[0.8125rem]"
+    >
+      <input type="checkbox" id={id} name="terms" value="true" required className="peer sr-only" />
+      <span
+        aria-hidden
+        className={cn(
+          "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border transition-all duration-200",
+          "border-[#0f1730]/18 bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.95)]",
+          "peer-checked:border-primary-500 peer-checked:bg-primary-500 peer-checked:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-4px_rgba(0,208,255,0.55)]",
+          "peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500/45 peer-focus-visible:ring-offset-2",
+          "[&_svg]:opacity-0 peer-checked:[&_svg]:opacity-100"
+        )}
+      >
+        <Check className="h-2.5 w-2.5 text-white transition-opacity duration-150" strokeWidth={3} />
+      </span>
+      <span>{children}</span>
+    </label>
+  )
+}
+
+function SelectPill({
+  label,
+  selected,
+  onClick,
+}: {
+  label: string
+  selected: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        buttonVariants({
+          variant: selected ? "primary" : "glass",
+          size: "sm",
+        }),
+        "font-medium"
+      )}
+    >
+      {label}
+    </button>
+  )
+}
+
+function FieldLabel({
+  children,
+  htmlFor,
+}: {
+  children: React.ReactNode
+  htmlFor?: string
+}) {
+  const className =
+    "mb-1.5 block font-sans text-[0.68rem] font-medium uppercase tracking-[0.16em] text-[#0f1730]/42"
+
+  if (htmlFor) {
+    return (
+      <label htmlFor={htmlFor} className={className}>
+        {children}
+      </label>
+    )
+  }
+
+  return (
+    <span className={className}>
+      {children}
+    </span>
+  )
+}
+
+const fieldClass =
+  "w-full border-0 border-b border-[#0f1730]/14 bg-transparent py-2 font-sans text-base text-[#0f1730] placeholder:text-[#0f1730]/28 focus:border-primary-500/55 focus:outline-none focus:ring-0 transition-colors sm:py-1.5 sm:text-[clamp(0.8125rem,1.1vw,0.875rem)]"
+
+const CONTACT_FIT_MIN_SCALE = 0.58
+
+const MOBILE_LAYOUT_QUERY = "(max-width: 767px)"
+
+function useMobileLayout() {
+  const [mobile, setMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(MOBILE_LAYOUT_QUERY).matches
+  )
+
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_LAYOUT_QUERY)
+    const update = () => setMobile(mq.matches)
+    mq.addEventListener("change", update)
+    return () => mq.removeEventListener("change", update)
+  }, [])
+
+  return mobile
+}
+
+function useContactFitScale(
+  viewportRef: React.RefObject<HTMLElement | null>,
+  contentRef: React.RefObject<HTMLElement | null>,
+  ready: boolean,
+  disabled: boolean
+) {
+  const [scale, setScale] = useState(1)
+  const [overflows, setOverflows] = useState(false)
+
+  useLayoutEffect(() => {
+    if (disabled) {
+      setScale(1)
+      setOverflows(false)
+      return
+    }
+
+    const viewport = viewportRef.current
+    const content = contentRef.current
+    if (!viewport || !content) return
+
+    const measure = () => {
+      const availableH = viewport.clientHeight
+      const availableW = viewport.clientWidth
+      const contentH = content.scrollHeight
+      const contentW = content.scrollWidth
+      const next = Math.min(1, availableH / contentH, availableW / contentW)
+      const clamped = Math.max(CONTACT_FIT_MIN_SCALE, next)
+      setScale(clamped)
+      setOverflows(clamped === CONTACT_FIT_MIN_SCALE && contentH * clamped > availableH - 1)
+    }
+
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(viewport)
+    ro.observe(content)
+    window.addEventListener("resize", measure)
+    window.visualViewport?.addEventListener("resize", measure)
+
+    return () => {
+      ro.disconnect()
+      window.removeEventListener("resize", measure)
+      window.visualViewport?.removeEventListener("resize", measure)
+    }
+  }, [viewportRef, contentRef, ready, disabled])
+
+  return { scale, overflows }
+}
+
+function ContactLinksMobile() {
+  return (
+    <section className="w-full rounded-2xl border border-[#0f1730]/8 bg-white/60 p-4 shadow-[0_8px_32px_-20px_rgba(15,23,48,0.18)] backdrop-blur-sm">
+      <p className="font-mono text-[0.62rem] uppercase tracking-[0.22em] text-[#0f1730]/38">
+        Direct contact
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-[#0f1730]/58">
+        Prefer a quick call or email instead of the form?
+      </p>
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        {contactLinks.map((link) => {
+          const Icon = link.icon
+          return (
+            <a
+              key={link.href}
+              href={link.href}
+              target={link.href.startsWith("http") ? "_blank" : undefined}
+              rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
+              className="group flex min-h-[5.5rem] flex-col justify-between rounded-xl border border-[#0f1730]/8 bg-white/85 p-3 transition-colors hover:border-primary-500/25 hover:bg-white"
+            >
+              <Icon className="h-4 w-4 text-[#0f1730]/72" strokeWidth={1.75} />
+              <span className="min-w-0">
+                <span className="block text-[0.62rem] font-medium uppercase tracking-[0.14em] text-[#0f1730]/38">
+                  {link.label}
+                </span>
+                <span className="mt-1 block truncate text-xs leading-snug text-[#0f1730]/78">
+                  {link.value}
+                </span>
+              </span>
+            </a>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function ContactLinksDesktop() {
+  return (
+    <aside className="mx-auto w-full max-w-md shrink-0 text-center lg:mx-0 lg:max-w-none lg:pt-2 lg:text-left">
+      <p className="font-sans text-[0.68rem] font-medium uppercase tracking-[0.22em] text-[#0f1730]/38">
+        Contact
+      </p>
+      <p className="mx-auto mt-2 max-w-[16ch] font-display text-[clamp(1rem,2vw,1.5rem)] font-normal leading-[1.08] tracking-[-0.03em] text-[#0f1730]/88 lg:mx-0">
+        Got a project? Skip the cold email and write me directly.
+      </p>
+
+      <ul className="mt-4 space-y-3 lg:mt-6 lg:space-y-4 lg:text-left">
+        {contactLinks.map((link) => {
+          const Icon = link.icon
+          return (
+            <li key={link.href}>
+              <a
+                href={link.href}
+                target={link.href.startsWith("http") ? "_blank" : undefined}
+                rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                className="group mx-auto flex max-w-sm items-start gap-2.5 text-left text-[#0f1730]/72 transition-colors hover:text-[#0f1730] lg:mx-0 lg:max-w-none"
+              >
+                <ContactIcon icon={Icon} />
+                <span className="min-w-0">
+                  <span className="block text-[0.65rem] font-medium uppercase tracking-[0.14em] text-[#0f1730]/38">
+                    {link.label}
+                  </span>
+                  <span className="mt-0.5 block text-sm leading-snug">{link.value}</span>
+                </span>
+                <ArrowUpRight className="ml-auto h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-50" />
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </aside>
+  )
+}
 
 export function ContactPage() {
   const [selectedPackage, setSelectedPackage] = useState("")
-  const [selectedServices, setSelectedServices] = useState<string[]>([])
-  const { language, translate } = useLanguage()
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const isMobile = useMobileLayout()
+  const { rootRef, revealed, reduce: revealReduce } = useFixedPageReveal({ lateMorphReveal: true })
+  const { scale, overflows } = useContactFitScale(viewportRef, contentRef, revealed, isMobile)
 
-  const calculateTotal = () => {
-    const packagePrice = packageOptions.find(p => p.value === selectedPackage)?.price || 0
-    const servicesPrice = selectedServices.reduce((total, service) => {
-      const serviceData = additionalServices.find(s => s.value === service)
-      return total + (serviceData?.price || 0)
-    }, 0)
-    return packagePrice + servicesPrice
+  const resetSelections = () => {
+    setSelectedPackage("")
   }
 
   const handleFormSubmit = async (formData: FormData) => {
-    const genericError = translate({
-      ro: "Nu am putut trimite formularul. Te rugăm să încerci din nou.",
-      en: "We couldn't send the form. Please try again.",
-    })
-
     try {
-      const formDataObj = Object.fromEntries(formData.entries())
-      const selectedPackageData = packageOptions.find(p => p.value === selectedPackage)
-      const selectedServicesData = selectedServices
-        .map(service => additionalServices.find(s => s.value === service))
-        .filter((service): service is (typeof additionalServices)[number] => Boolean(service))
-
-      const fullName = `${formDataObj.nume ?? ""} ${formDataObj.prenume ?? ""}`.trim()
-      const packageLabel = selectedPackageData
-        ? selectedPackageData.label[language]
-        : translate({ ro: "Nu a fost selectat", en: "Not selected" })
-      const packagePrice = selectedPackageData?.price ? formatCurrency(selectedPackageData.price) : "€0"
-
-      const formatService = (service: (typeof additionalServices)[number]) =>
-        `${service.label[language]} - ${formatCurrency(service.price)}/${service.period[language]}`
-
-      const servicesSummary =
-        selectedServicesData.length > 0
-          ? selectedServicesData.map(formatService).join(", ")
-          : translate({ ro: "Niciun serviciu suplimentar", en: "No add-on services" })
-      const totalEstimate = formatCurrency(calculateTotal())
-
-      const response = await fetch(`${API_BASE}/api/public/contact`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          fullName,
-          email: formDataObj.email,
-          phone: formDataObj.telefon,
-          siteName: formDataObj.siteName,
-          domain: formDataObj.domain,
-          packageLabel,
-          packagePrice,
-          servicesSummary,
-          totalEstimate,
-          description: formDataObj.descriere,
-        }),
+      await submitContactForm({
+        formData,
+        language: LANG,
+        selectedPackage,
+        selectedBudget: "",
+        selectedServices: [],
+        translate: (copy) => copy.en,
       })
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null)
-        throw new Error(errorData?.error || genericError)
-      }
-
-      setTimeout(() => {
-        setSelectedPackage("")
-        setSelectedServices([])
-      }, 3000)
     } catch (error) {
       console.error("Contact form error:", error)
-      throw new Error(error instanceof Error ? error.message : genericError)
+      throw error
     }
   }
 
   return (
-    <div className="relative">
-      <div className="container-custom py-20">
-        {/* Header */}
+    <div
+      ref={rootRef}
+      className={cn(
+        "fixed inset-0 z-[20] min-h-[100dvh] overflow-x-hidden bg-[#eef4fc] text-[#0f1730]",
+        isMobile || overflows ? "overflow-y-auto overscroll-y-contain" : "overflow-y-hidden"
+      )}
+      data-page-transition-root
+      data-lenis-prevent={isMobile || overflows ? "" : undefined}
+    >
+      <PageAmbient />
+
+      <div
+        ref={viewportRef}
+        className={cn(
+          "relative mx-auto w-full max-w-[min(1240px,100%)] px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(5rem,calc(env(safe-area-inset-top)+3.25rem))] sm:px-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pt-[max(5.25rem,calc(env(safe-area-inset-top)+3.75rem))]",
+          !isMobile && "flex h-full items-center justify-center pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        )}
+      >
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-12"
+          initial={revealReduce ? false : { opacity: 0, y: isMobile ? 24 : 44 }}
+          animate={
+            revealed
+              ? { opacity: 1, y: 0 }
+              : revealReduce
+                ? { opacity: 0 }
+                : { opacity: 0, y: isMobile ? 24 : 44 }
+          }
+          transition={{ duration: revealReduce ? 0 : 0.8, ease: ENTRANCE_EASE }}
+          className="w-full"
         >
-          <motion.h1
-            className="text-4xl md:text-5xl font-bold text-foreground mb-4"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.8 }}
+          <div
+            ref={contentRef}
+            className={cn(
+              "origin-top",
+              !isMobile && !reduce && scale < 1 && "origin-center transition-transform duration-300 ease-out"
+            )}
+            style={
+              !isMobile && scale < 1 ? { transform: `scale(${scale})` } : undefined
+            }
           >
-            {translate({ ro: "Ai un proiect?", en: "Got a project?" })}
-          </motion.h1>
-          <motion.p 
-            className="text-lg md:text-xl text-muted max-w-2xl mx-auto"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-          >
-            {translate({ ro: "Spune-mi ce ai nevoie. Răspund de obicei în 1-2 zile.", en: "Tell me what you need. I usually reply within a couple of days." })}
-          </motion.p>
-        </motion.div>
+        <div className="grid w-full grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(200px,260px)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14">
+        <div className="order-1 mx-auto flex w-full min-w-0 max-w-3xl flex-col lg:order-2 lg:mx-0 lg:max-w-none">
+          <header className="shrink-0 text-left">
+            <h1 className="font-display text-[clamp(2rem,8.5vw,3.75rem)] font-normal leading-[0.92] tracking-[-0.04em] text-[#0f1730] sm:text-[clamp(1.75rem,4.8vw,3.75rem)]">
+              Let&apos;s
+              {!isMobile ? <br /> : " "}
+              start{" "}
+              <span className={ACCENT_CLASS}>the blueprint.</span>
+            </h1>
+            <p className="mt-3 max-w-xl text-[clamp(0.875rem,3.8vw,0.9375rem)] leading-relaxed text-[#0f1730]/55 sm:text-[clamp(0.8125rem,1.35vw,0.9375rem)]">
+              I&apos;m always looking for new projects. Tell me what you have in mind and you&apos;ll
+              get a reply within 2-5 days.
+            </p>
+          </header>
 
-        {/* Contact Form, visible directly */}
-        <div className="max-w-2xl mx-auto relative">
-              <motion.div
-                key="form"
-                initial={{
-                  opacity: 0,
-                  y: 32,
-                  scale: 0.97
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  scale: 1
-                }}
-                transition={{
-                  delay: 0.45,
-                  duration: 0.8,
-                  ease: [0.22, 0.61, 0.36, 1]
-                }}
+          <FormSubmit
+            onSubmit={handleFormSubmit}
+            onSuccess={resetSelections}
+            submitVariant="primary"
+            submitText="Send"
+            successText="Message sent! I'll reply as soon as possible."
+            className="mt-5 flex flex-col gap-4 sm:mt-5 sm:gap-[clamp(0.75rem,1.8vh,1.1rem)] [&>div:last-child]:mt-1"
+            submitButtonClassName="min-h-12 w-full min-w-0 self-stretch sm:min-w-[140px] sm:w-auto sm:self-center lg:self-start"
+          >
+            <div className="grid shrink-0 gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-3">
+              <div>
+                <FieldLabel htmlFor="prenume">First name</FieldLabel>
+                <input id="prenume" name="prenume" required className={fieldClass} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="nume">Last name</FieldLabel>
+                <input id="nume" name="nume" required className={fieldClass} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <input id="email" name="email" type="email" required className={fieldClass} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="telefon">Phone</FieldLabel>
+                <input
+                  id="telefon"
+                  name="telefon"
+                  type="tel"
+                  required
+                  placeholder="+40 …"
+                  className={fieldClass}
+                />
+              </div>
+              <div>
+                <FieldLabel htmlFor="siteName">Project</FieldLabel>
+                <input id="siteName" name="siteName" className={fieldClass} />
+              </div>
+              <div>
+                <FieldLabel htmlFor="domain">Domain</FieldLabel>
+                <input
+                  id="domain"
+                  name="domain"
+                  placeholder="e.g. brand.com"
+                  className={fieldClass}
+                />
+              </div>
+            </div>
+
+            <div className="min-h-0 shrink">
+              <FieldLabel htmlFor="descriere">About the project</FieldLabel>
+              <textarea
+                id="descriere"
+                name="descriere"
+                rows={2}
+                placeholder="Goal, audience, features, timeline…"
+                className={cn(fieldClass, "min-h-[3.25rem] resize-none leading-relaxed sm:min-h-[3.75rem]")}
+              />
+            </div>
+
+            <div className="shrink-0 space-y-2.5">
+              <FieldLabel>I&apos;m interested in…</FieldLabel>
+              <div className="flex flex-wrap justify-start gap-2">
+                {packageOptions.map((option) => (
+                  <SelectPill
+                    key={option.value || "unsure"}
+                    label={option.label[LANG]}
+                    selected={selectedPackage === option.value}
+                    onClick={() => setSelectedPackage(option.value)}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <TermsCheckbox id="terms">
+              I agree to the{" "}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#0f1730] underline underline-offset-2 hover:text-primary-600"
               >
-                <Card className="overflow-hidden">
-                  <CardHeader>
-                    <CardTitle className="text-center">
-                      {translate({ ro: "Să discutăm despre proiectul tău", en: "Let's talk about your project" })}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <FormSubmit
-                      onSubmit={handleFormSubmit}
-                      submitText={translate({ ro: "Trimite brief", en: "Send brief" })}
-                      successText={translate({ ro: "Mesajul a fost trimis! Îți voi răspunde în cel mai scurt timp posibil.", en: "Message sent! I'll reply as soon as possible." })}
-                      className="space-y-6"
-                    >
-                      {/* Name fields */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="nume">
-                            {translate({ ro: "Nume", en: "Last name" })}
-                          </Label>
-                          <Input
-                            id="nume"
-                            name="nume"
-                            required
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="prenume">
-                            {translate({ ro: "Prenume", en: "First name" })}
-                          </Label>
-                          <Input
-                            id="prenume"
-                            name="prenume"
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {/* Contact fields */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="telefon">
-                            {translate({ ro: "Număr de telefon", en: "Phone number" })}
-                          </Label>
-                          <Input
-                            id="telefon"
-                            name="telefon"
-                            type="tel"
-                            placeholder="+40 ..."
-                            required
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="email">Email</Label>
-                          <Input
-                            id="email"
-                            name="email"
-                            type="email"
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {/* Project fields */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="siteName">
-                            {translate({ ro: "Numele site-ului", en: "Website name" })}
-                          </Label>
-                          <Input
-                            id="siteName"
-                            name="siteName"
-                            placeholder={translate({ ro: "ex: Blueprint Studio Works", en: "e.g. Blueprint Studio Works" })}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="domain">
-                            {translate({ ro: "Domeniul preferat", en: "Preferred domain" })}
-                          </Label>
-                          <Input
-                            id="domain"
-                            name="domain"
-                            placeholder={translate({ ro: "ex: exemplu.ro", en: "e.g. example.com" })}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Package selection with pricing */}
-                      <div className="space-y-4">
-                        <Label className="text-lg font-semibold">
-                          {translate({ ro: "Alege pachetul", en: "Choose a package" })}
-                        </Label>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {packageOptions.map((option) => (
-                            <motion.div
-                              key={option.value}
-                              whileHover={{ scale: 1.02 }}
-                              whileTap={{ scale: 0.98 }}
-                              className={`relative cursor-pointer rounded-xl border-2 p-4 transition-all ${
-                                selectedPackage === option.value
-                                  ? 'border-primary-500 bg-primary-500/10'
-                                  : 'border-white/20 bg-white/5 hover:border-white/40'
-                              }`}
-                              onClick={() => setSelectedPackage(option.value)}
-                            >
-                              <input
-                                type="radio"
-                                name="package"
-                                value={option.value}
-                                checked={selectedPackage === option.value}
-                                onChange={() => setSelectedPackage(option.value)}
-                                className="sr-only"
-                              />
-                              <div className="flex items-center justify-between mb-2">
-                                <h3 className="font-semibold text-foreground">
-                                  {option.label[language]}
-                                </h3>
-                                {option.popular && (
-                                  <span className="bg-primary-500 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
-                                    <Star className="w-3 h-3" />
-                                    {translate({ ro: "Popular", en: "Popular" })}
-                                  </span>
-                                )}
-                              </div>
-                              {option.description && (
-                                <p className="text-sm text-muted mb-2">
-                                  {option.description[language]}
-                                </p>
-                              )}
-                              <div className="flex items-center justify-between">
-                                <span className="text-2xl font-bold text-primary-500">
-                                  {option.price > 0 ? formatCurrency(option.price) : translate({ ro: "Negociabil", en: "Negotiable" })}
-                                </span>
-                                {option.price > 0 && (
-                                  <span className="text-sm text-muted">
-                                    {translate({ ro: "de la", en: "starting at" })}
-                                  </span>
-                                )}
-                              </div>
-                            </motion.div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Additional services */}
-                      <div className="space-y-4">
-                        <Label className="text-lg font-semibold flex items-center gap-2">
-                          <Sparkles className="w-5 h-5 text-primary-500" />
-                          {translate({ ro: "Servicii suplimentare", en: "Additional services" })}
-                        </Label>
-                        <div className="space-y-3">
-                          {additionalServices.map((service, index) => (
-                            <motion.div
-                              key={service.value}
-                              initial={{ opacity: 0, x: -20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: index * 0.1, duration: 0.5 }}
-                              whileHover={{ scale: 1.02, x: 4 }}
-                              whileTap={{ scale: 0.98 }}
-                              className={`relative flex items-center justify-between p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                                selectedServices.includes(service.value)
-                                  ? 'border-primary-500 bg-gradient-to-r from-primary-500/20 to-secondary-500/10 shadow-lg'
-                                  : 'border-white/20 bg-white/5 hover:border-white/40 hover:bg-white/10'
-                              }`}
-                              onClick={() => {
-                                if (selectedServices.includes(service.value)) {
-                                  setSelectedServices(selectedServices.filter(s => s !== service.value))
-                                } else {
-                                  setSelectedServices([...selectedServices, service.value])
-                                }
-                              }}
-                            >
-                              {service.originalPrice && (
-                                <motion.div
-                                  className="absolute -top-2 -right-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white px-2 py-1 rounded-full text-xs font-bold shadow-lg"
-                                  initial={{ scale: 0, rotate: -45 }}
-                                  animate={{ scale: 1, rotate: 0 }}
-                                  transition={{ delay: 0.3 + index * 0.1, type: "spring", bounce: 0.5 }}
-                                >
-                                  -€10
-                                </motion.div>
-                              )}
-                              <div className="flex items-center gap-3">
-                                <motion.div
-                                  animate={selectedServices.includes(service.value) ? { scale: [1, 1.2, 1] } : {}}
-                                  transition={{ duration: 0.3 }}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    id={service.value}
-                                    name="services"
-                                    value={service.value}
-                                    checked={selectedServices.includes(service.value)}
-                                    onChange={(e) => {
-                                      e.stopPropagation()
-                                      if (e.target.checked) {
-                                        setSelectedServices([...selectedServices, service.value])
-                                      } else {
-                                        setSelectedServices(selectedServices.filter(s => s !== service.value))
-                                      }
-                                    }}
-                                    className="w-5 h-5 text-primary-500 rounded-md cursor-pointer"
-                                  />
-                                </motion.div>
-                                <div>
-                                  <Label htmlFor={service.value} className="font-semibold cursor-pointer text-base">
-                                    {service.label[language]}
-                                  </Label>
-                                  {service.note && (
-                                    <p className="text-xs text-primary-500 font-medium mt-1">
-                                      {service.note[language]}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="text-right">
-                                {service.originalPrice && (
-                                  <div className="text-sm text-muted line-through">
-                                    {formatCurrency(service.originalPrice)}
-                                  </div>
-                                )}
-                                <div className="text-xl font-bold text-primary-500">
-                                  {formatCurrency(service.price)}
-                                </div>
-                                <div className="text-xs text-muted">/{service.period[language]}</div>
-                              </div>
-                            </motion.div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Price calculator */}
-                      {selectedPackage && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="bg-gradient-to-r from-primary-500/20 to-primary-600/20 rounded-xl p-6 border border-primary-500/30"
-                        >
-                          <div className="flex items-center gap-2 mb-4">
-                            <Calculator className="w-5 h-5 text-primary-500" />
-                            <h3 className="text-lg font-semibold">
-                              {translate({ ro: "Estimare preț", en: "Price estimate" })}
-                            </h3>
-                          </div>
-                          <div className="space-y-2">
-                            {selectedPackage && (
-                              <div className="flex justify-between">
-                                <span>{packageOptions.find(p => p.value === selectedPackage)?.label?.[language]}</span>
-                                <span className="font-semibold">
-                                  {formatCurrency(packageOptions.find(p => p.value === selectedPackage)?.price || 0)}
-                                </span>
-                              </div>
-                            )}
-                            {selectedServices.map(service => {
-                              const serviceData = additionalServices.find(s => s.value === service)
-                              return (
-                                <div key={service} className="flex justify-between text-sm text-muted">
-                                  <span>+ {serviceData ? serviceData.label[language] : ""}</span>
-                                  <span>{formatCurrency(serviceData?.price || 0)}</span>
-                                </div>
-                              )
-                            })}
-                            <div className="border-t border-white/20 pt-2 mt-4">
-                              <div className="flex justify-between text-xl font-bold">
-                                <span>{translate({ ro: "Total estimat", en: "Estimated total" })}</span>
-                                <span className="text-primary-500 flex items-center gap-1">
-                                  <Euro className="w-5 h-5" />
-                                  {formatCurrency(calculateTotal())}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {/* Project description */}
-                      <div className="space-y-2">
-                        <Label htmlFor="descriere">
-                          {translate({ ro: "Descrierea proiectului", en: "Project description" })}
-                        </Label>
-                        <Textarea
-                          id="descriere"
-                          name="descriere"
-                          placeholder={translate({
-                            ro: "Spune-mi ce ai în minte: obiectiv, public țintă, funcționalități, referințe...",
-                            en: "Tell me what you have in mind: goal, target audience, features, references...",
-                          })}
-                          rows={4}
-                        />
-                      </div>
-
-                      {/* Terms checkbox */}
-                      <div className="flex items-start gap-3 p-4 bg-white/20 rounded-2xl">
-                        <input
-                          type="checkbox"
-                          id="terms"
-                          name="terms"
-                          value="true"
-                          required
-                          className="mt-1"
-                        />
-                        <div>
-                          <Label htmlFor="terms" className="font-semibold">
-                            {translate({ ro: "Sunt de acord cu ", en: "I agree to the " })}
-                            <a href="/terms" className="text-primary-500 hover:underline" target="_blank" rel="noopener noreferrer">
-                              {translate({ ro: "Termenii și Condițiile", en: "Terms & Conditions" })}
-                            </a>
-                          </Label>
-                          <p className="text-sm text-muted">
-                            {translate({ ro: "Trebuie să bifezi această căsuță pentru a trimite formularul.", en: "You need to check this box before submitting the form." })}
-                          </p>
-                        </div>
-                      </div>
-                    </FormSubmit>
-                  </CardContent>
-                </Card>
-              </motion.div>
+                privacy policy
+              </a>
+              .
+            </TermsCheckbox>
+          </FormSubmit>
         </div>
+
+        <div className="order-2 w-full lg:order-1">
+          {isMobile ? <ContactLinksMobile /> : <ContactLinksDesktop />}
+        </div>
+        </div>
+          </div>
+        </motion.div>
       </div>
     </div>
   )
 }
-
-
-
-
-
-

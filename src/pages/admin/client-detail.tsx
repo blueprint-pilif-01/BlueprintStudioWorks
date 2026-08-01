@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Globe, Package, FileSignature, Plus, Target, Trash2, Link2, ExternalLink } from "lucide-react";
@@ -32,6 +32,7 @@ export function AdminClientDetailPage() {
   const [externalSites, setExternalSites] = useState<ExternalSite[]>([]);
   const [newSiteUrl, setNewSiteUrl] = useState("");
   const [newSiteLabel, setNewSiteLabel] = useState("");
+  const [newSiteSlug, setNewSiteSlug] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -56,20 +57,24 @@ export function AdminClientDetailPage() {
     api<{ milestones: Milestone[] }>(`/api/clients/${id}/milestones`).then((r) => setMilestones(r.milestones || [])).catch(() => setMilestones([]));
   }, [id, msg]);
 
-  function loadExternalSites() {
+  const loadExternalSites = useCallback(() => {
     if (!id) return;
     api<{ sites: ExternalSite[] }>(`/api/clients/${id}/site-urls`).then((r) => setExternalSites(r.sites || [])).catch(() => setExternalSites([]));
-  }
+  }, [id]);
 
-  useEffect(() => { loadExternalSites(); }, [id]);
+  useEffect(() => { loadExternalSites(); }, [loadExternalSites]);
 
   async function addSiteUrl(e: React.FormEvent) {
     e.preventDefault();
     if (!id || !newSiteUrl.trim()) return;
     try {
-      await api(`/api/clients/${id}/site-url`, { method: "POST", body: { url: newSiteUrl.trim(), label: newSiteLabel.trim() || null } });
+      await api(`/api/clients/${id}/site-url`, {
+        method: "POST",
+        body: { url: newSiteUrl.trim(), label: newSiteLabel.trim() || null, slug: newSiteSlug.trim() || null },
+      });
       setNewSiteUrl("");
       setNewSiteLabel("");
+      setNewSiteSlug("");
       loadExternalSites();
       setMsg("Site URL added");
       setTimeout(() => setMsg(""), 2000);
@@ -169,7 +174,7 @@ export function AdminClientDetailPage() {
   if (!client) return <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 max-w-4xl">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-4xl space-y-6">
       <Link to="/admin/clients" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-300">
         <ArrowLeft className="h-4 w-4" /> Back
       </Link>
@@ -185,10 +190,10 @@ export function AdminClientDetailPage() {
       </div>
 
       {msg && (
-        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200/60 dark:border-emerald-700/50 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300">{msg}</div>
+        <div role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200/60 dark:border-emerald-700/50 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300">{msg}</div>
       )}
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-2 mb-4">
           <Globe className="h-4 w-4 text-gray-400 dark:text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Assigned sites</h2>
@@ -209,7 +214,7 @@ export function AdminClientDetailPage() {
         <Button onClick={saveSites} size="sm" variant="primary" className="mt-4">Save sites</Button>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-2 mb-4">
           <Link2 className="h-4 w-4 text-gray-400 dark:text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Client site (external URL)</h2>
@@ -223,11 +228,13 @@ export function AdminClientDetailPage() {
                   <a href={s.site_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary-600 dark:text-primary-400 hover:underline truncate flex items-center gap-1">
                     {s.site_url} <ExternalLink className="h-3 w-3 flex-shrink-0" />
                   </a>
+                  <p className="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">Analytics slug: {s.site_slug}</p>
                 </div>
                 <button
                   onClick={() => removeSiteUrl(s.id)}
-                  className="p-1.5 rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  className="p-1.5 rounded text-red-500/70 hover:text-red-700 dark:text-red-300/80 dark:hover:text-red-200 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                   title="Remove site URL"
+                  aria-label={`Remove ${s.site_label || s.site_url}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -235,26 +242,42 @@ export function AdminClientDetailPage() {
             ))}
           </div>
         )}
-        <form onSubmit={addSiteUrl} className="flex gap-2 flex-wrap items-end">
-          <input
-            type="text"
-            value={newSiteLabel}
-            onChange={(e) => setNewSiteLabel(e.target.value)}
-            placeholder="Label (e.g. Garmedi)"
-            className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-w-[140px]"
-          />
-          <input
-            type="url"
-            value={newSiteUrl}
-            onChange={(e) => setNewSiteUrl(e.target.value)}
-            placeholder="https://example.com"
-            className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-w-[200px] flex-1"
-          />
+        <form onSubmit={addSiteUrl} className="grid gap-3 lg:grid-cols-[minmax(140px,180px)_minmax(170px,220px)_minmax(240px,1fr)_auto] lg:items-end">
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Label</span>
+            <input
+              type="text"
+              value={newSiteLabel}
+              onChange={(e) => setNewSiteLabel(e.target.value)}
+              placeholder="Garmedi"
+              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Analytics slug</span>
+            <input
+              type="text"
+              value={newSiteSlug}
+              onChange={(e) => setNewSiteSlug(e.target.value)}
+              placeholder="optional"
+              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Live URL</span>
+            <input
+              type="url"
+              value={newSiteUrl}
+              onChange={(e) => setNewSiteUrl(e.target.value)}
+              placeholder="https://example.com"
+              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+            />
+          </label>
           <Button type="submit" size="sm" disabled={!newSiteUrl.trim()}><Plus className="h-3.5 w-3.5 mr-1" />Add</Button>
         </form>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-2 mb-4">
           <Package className="h-4 w-4 text-gray-400 dark:text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Packages</h2>
@@ -272,34 +295,43 @@ export function AdminClientDetailPage() {
           </div>
         ) : <p className="text-sm text-gray-400 dark:text-gray-500 mb-4">No packages assigned.</p>}
         <div className="flex gap-2 flex-wrap items-end">
-          <select value={selectedPkg} onChange={(e) => setSelectedPkg(e.target.value)} className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
-            <option value="">Select package</option>
-            {packages.map((p) => <option key={p.id} value={p.id}>{p.name_ro} ({formatCurrency(p.price)})</option>)}
-          </select>
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Package</span>
+            <select value={selectedPkg} onChange={(e) => setSelectedPkg(e.target.value)} className="mt-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
+              <option value="">Select package</option>
+              {packages.map((p) => <option key={p.id} value={p.id}>{p.name_ro} ({formatCurrency(p.price)})</option>)}
+            </select>
+          </label>
           <Button onClick={assignPackage} size="sm" disabled={!selectedPkg}><Plus className="h-3.5 w-3.5 mr-1" />Assign</Button>
         </div>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-2 mb-4">
           <Target className="h-4 w-4 text-gray-400 dark:text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Project milestones</h2>
         </div>
-        <form onSubmit={addMilestone} className="flex gap-2 flex-wrap items-end mb-4">
-          <input
-            type="text"
-            value={newMilestoneTitle}
-            onChange={(e) => setNewMilestoneTitle(e.target.value)}
-            placeholder="Milestone title"
-            className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-w-[180px]"
-          />
-          <input
-            type="text"
-            value={newMilestoneDesc}
-            onChange={(e) => setNewMilestoneDesc(e.target.value)}
-            placeholder="Description (optional)"
-            className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-w-[160px]"
-          />
+        <form onSubmit={addMilestone} className="grid gap-3 mb-4 md:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_auto] md:items-end">
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Milestone title</span>
+            <input
+              type="text"
+              value={newMilestoneTitle}
+              onChange={(e) => setNewMilestoneTitle(e.target.value)}
+              placeholder="Design review"
+              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Description</span>
+            <input
+              type="text"
+              value={newMilestoneDesc}
+              onChange={(e) => setNewMilestoneDesc(e.target.value)}
+              placeholder="optional"
+              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+            />
+          </label>
           <Button type="submit" size="sm" disabled={!newMilestoneTitle.trim()}><Plus className="h-3.5 w-3.5 mr-1" />Add</Button>
         </form>
         {milestones.length > 0 ? (
@@ -321,8 +353,9 @@ export function AdminClientDetailPage() {
                 </select>
                 <button
                   onClick={() => deleteMilestone(m.id)}
-                  className="p-1.5 rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  className="p-1.5 rounded text-red-500/70 hover:text-red-700 dark:text-red-300/80 dark:hover:text-red-200 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                   title="Delete milestone"
+                  aria-label={`Delete ${m.title}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -334,20 +367,26 @@ export function AdminClientDetailPage() {
         )}
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm">
+      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
         <div className="flex items-center gap-2 mb-4">
           <FileSignature className="h-4 w-4 text-gray-400 dark:text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Generate contract</h2>
         </div>
         <div className="flex gap-2 flex-wrap items-end">
-          <select value={selectedPkg} onChange={(e) => setSelectedPkg(e.target.value)} className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
-            <option value="">Package</option>
-            {packages.map((p) => <option key={p.id} value={p.id}>{p.name_ro}</option>)}
-          </select>
-          <select value={selectedTemplate} onChange={(e) => setSelectedTemplate(e.target.value)} className="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
-            <option value="">Template</option>
-            {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Package</span>
+            <select value={selectedPkg} onChange={(e) => setSelectedPkg(e.target.value)} className="mt-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
+              <option value="">Package</option>
+              {packages.map((p) => <option key={p.id} value={p.id}>{p.name_ro}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Template</span>
+            <select value={selectedTemplate} onChange={(e) => setSelectedTemplate(e.target.value)} className="mt-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100">
+              <option value="">Template</option>
+              {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+          </label>
           <Button onClick={generateContract} size="sm" variant="primary" disabled={!selectedPkg || !selectedTemplate}>Generate</Button>
         </div>
       </div>

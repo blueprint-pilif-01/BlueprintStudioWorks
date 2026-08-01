@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { dashCard } from "./dashboard-ui";
 
 type Column<T> = {
   key: string;
@@ -23,29 +24,32 @@ export function DataTable<T extends Record<string, unknown>>({
   className,
 }: DataTableProps<T>) {
   return (
-    <div className={cn("overflow-x-auto rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 shadow-sm", className)}>
+    <div className={cn(dashCard, "overflow-x-auto", className)}>
       <table className="w-full">
         <thead>
-          <tr className="border-b border-gray-100 dark:border-gray-700">
+          <tr className="border-b border-[#0f1730]/6 dark:border-white/10">
             {columns.map((col) => (
-              <th key={col.key} className="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+              <th
+                key={col.key}
+                className="px-5 py-3.5 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0f1730]/40 dark:text-gray-500"
+              >
                 {col.label}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
+        <tbody className="divide-y divide-[#0f1730]/5 dark:divide-white/8">
           {data.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">
+              <td colSpan={columns.length} className="px-5 py-12 text-center text-sm text-[#0f1730]/45 dark:text-gray-500">
                 {emptyMessage}
               </td>
             </tr>
           ) : (
             data.map((row) => (
-              <tr key={keyExtractor(row)} className="hover:bg-gray-50/60 dark:hover:bg-gray-700/60 transition-colors">
+              <tr key={keyExtractor(row)} className="transition-colors hover:bg-white/45 dark:hover:bg-gray-800/45">
                 {columns.map((col) => (
-                  <td key={col.key} className="px-5 py-3.5 text-sm text-gray-700 dark:text-gray-300">
+                  <td key={col.key} className="px-5 py-3.5 text-sm text-[#243044] dark:text-gray-300">
                     {col.render ? col.render(row) : String(row[col.key] ?? "")}
                   </td>
                 ))}

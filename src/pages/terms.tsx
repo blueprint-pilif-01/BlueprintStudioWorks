@@ -1,8 +1,6 @@
-import { motion } from "framer-motion"
-import { Card, CardContent } from "@/components/ui/card"
-import { Link } from "react-router-dom"
-import { ArrowLeft } from "lucide-react"
-import { useLanguage } from "@/contexts/language-context"
+import { LegalPageShell } from "@/components/legal/legal-page-shell"
+
+const LANG = "en" as const
 
 const termsContent = {
   ro: (
@@ -29,7 +27,10 @@ const termsContent = {
 
       <section>
         <h2 className="text-2xl font-bold text-foreground mb-4">3. Pachete și Servicii</h2>
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.1 Site Simplu (400 EUR)</h3>
+        <p className="text-muted leading-relaxed mb-4">
+          Prețurile afișate pentru pachete sunt puncte de pornire și ghidaj inițial de buget, nu oferte finale fixe. Fiecare site este diferit, iar costul final poate crește sau scădea în funcție de funcționalitățile necesare, conținut, integrări, complexitatea designului și direcția agreată în proces.
+        </p>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.1 Site Simplu (de la 400 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Include:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>1-5 pagini (Home, About, Contact, Services)</li>
@@ -39,7 +40,7 @@ const termsContent = {
           <li>1 lună de hosting gratuit</li>
         </ul>
 
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.2 Site Complex (750 EUR)</h3>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.2 Site Complex (de la 750 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Include tot din Site Simplu, plus:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>5-15 pagini dinamice</li>
@@ -50,7 +51,7 @@ const termsContent = {
           <li>Integrare Google Analytics</li>
         </ul>
 
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.3 Site Complex + Backend (1200 EUR)</h3>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.3 Site Complex + Backend (de la 1200 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Include tot din Site Complex, plus:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>Backend custom (Node.js/Express)</li>
@@ -61,7 +62,7 @@ const termsContent = {
           <li>Securitate avansată și backup automat</li>
         </ul>
 
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.4 E-commerce (1600 EUR)</h3>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.4 E-commerce (de la 1600 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Include tot din Site Complex + Backend, plus:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>Magazin online complet</li>
@@ -91,6 +92,9 @@ const termsContent = {
         <p className="text-muted leading-relaxed mb-4">
           După discuțiile inițiale livrăm un Contract de Servicii cu specificațiile, termenele și costurile agreate. Proiectul începe doar după semnarea contractului și plata avansului.
         </p>
+        <p className="text-muted leading-relaxed mb-4">
+          Orice preț din pagina de pricing sau din pachetele standard este doar ghidaj inițial. Prețul contractual final este cel confirmat în ofertă și în Contractul de Servicii.
+        </p>
         <h3 className="text-xl font-semibold text-foreground mb-3 mt-4">4.3 Structură de plată</h3>
         <ul className="list-disc list-inside space-y-2 text-muted leading-relaxed ml-4">
           <li>Avans: 50% la semnarea contractului</li>
@@ -100,8 +104,21 @@ const termsContent = {
         <h3 className="text-xl font-semibold text-foreground mb-3 mt-4">4.4 Metode de plată</h3>
         <p className="text-muted leading-relaxed mb-4">Acceptăm transfer bancar, card și metode agreate mutual. Toate sumele sunt în EUR și includ TVA, acolo unde este cazul.</p>
         <h3 className="text-xl font-semibold text-foreground mb-3 mt-4">4.5 Întârzieri</h3>
-        <p className="text-muted leading-relaxed">
+        <p className="text-muted leading-relaxed mb-4">
           Pentru întârzieri peste 14 zile putem suspenda lucrul; peste 30 de zile se poate aplica penalitate de 0,1%/zi din suma restantă.
+        </p>
+        <h3 id="semnatura-electronica" className="text-xl font-semibold text-foreground mb-3 mt-4 scroll-mt-28">4.6 Semnătura electronică</h3>
+        <p className="text-muted leading-relaxed mb-4">
+          Contractele de servicii pot fi semnate electronic prin portalul Blueprint Studio Works. Prin bifarea consimțământului și aplicarea semnăturii digitale desenate, confirmați că ați citit contractul, că sunteți de acord cu conținutul acestuia și că acceptați utilizarea semnăturii electronice simple, în sensul Regulamentului (UE) nr. 910/2014 (eIDAS) și al legislației române aplicabile.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-muted leading-relaxed ml-4 mb-4">
+          <li>Semnătura electronică aplicată în portal reprezintă consimțământul dumneavoastră expres față de documentul afișat.</li>
+          <li>Data, ora, adresa IP și identificatorul contului de client sunt înregistrate ca dovadă a semnării.</li>
+          <li>Veți primi o copie PDF a contractului semnat pe email și o veți putea descărca oricând din dashboard.</li>
+          <li>Semnătura electronică simplă poate să nu fie echivalentă cu semnătura olografă sau cu semnătura electronică calificată pentru anumite categorii de acte; pentru astfel de situații vă recomandăm consultarea unui specialist juridic.</li>
+        </ul>
+        <p className="text-muted leading-relaxed">
+          Dacă nu sunteți de acord cu semnarea electronică, contactați-ne pentru o variantă alternativă de semnare, acolo unde legea o permite.
         </p>
       </section>
 
@@ -256,7 +273,10 @@ const termsContent = {
 
       <section>
         <h2 className="text-2xl font-bold text-foreground mb-4">3. Packages and Services</h2>
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.1 Simple Site (400 EUR)</h3>
+        <p className="text-muted leading-relaxed mb-4">
+          Package prices are starting points and initial budget guidance, not fixed final quotes. Every website is different, and the final price may increase or decrease depending on required functionality, content, integrations, design complexity, and the direction agreed during the process.
+        </p>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.1 Simple Site (starting at 400 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Includes:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>1-5 pages (Home, About, Contact, Services)</li>
@@ -266,7 +286,7 @@ const termsContent = {
           <li>1 month free hosting</li>
         </ul>
 
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.2 Complex Site (750 EUR)</h3>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.2 Complex Site (starting at 750 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Includes all features from the Simple Site, plus:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>5-15 dynamic pages</li>
@@ -277,7 +297,7 @@ const termsContent = {
           <li>Google Analytics integration</li>
         </ul>
 
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.3 Complex Site + Backend (1200 EUR)</h3>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.3 Complex Site + Backend (starting at 1200 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Includes all features from the Complex Site, plus:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>Custom backend using Node.js/Express</li>
@@ -288,7 +308,7 @@ const termsContent = {
           <li>Advanced security and automatic backups</li>
         </ul>
 
-        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.4 E-commerce (1600 EUR)</h3>
+        <h3 className="text-xl font-semibold text-foreground mb-3 mt-6">3.4 E-commerce (starting at 1600 EUR)</h3>
         <p className="text-muted leading-relaxed mb-2">Includes all features from the Complex Site + Backend, plus:</p>
         <ul className="list-disc list-inside space-y-1 text-muted leading-relaxed ml-4">
           <li>Fully functional online store</li>
@@ -318,6 +338,9 @@ const termsContent = {
         <p className="text-muted leading-relaxed mb-4">
           After initial discussions we provide a detailed Service Contract outlining specifications, timeline, and costs. The project starts only after the contract is signed and the deposit is received.
         </p>
+        <p className="text-muted leading-relaxed mb-4">
+          Any price shown on the pricing page or in standard packages is initial guidance only. The final contractual price is the one confirmed in the written offer and Service Contract.
+        </p>
         <h3 className="text-xl font-semibold text-foreground mb-3 mt-4">4.3 Payment Structure</h3>
         <ul className="list-disc list-inside space-y-2 text-muted leading-relaxed ml-4">
           <li>Deposit: 50% of the total value, due at signing</li>
@@ -327,8 +350,21 @@ const termsContent = {
         <h3 className="text-xl font-semibold text-foreground mb-3 mt-4">4.4 Payment Methods</h3>
         <p className="text-muted leading-relaxed mb-4">We accept bank transfer, credit/debit card, or other agreed methods. Prices are in EUR and include VAT where applicable.</p>
         <h3 className="text-xl font-semibold text-foreground mb-3 mt-4">4.5 Late Payments</h3>
-        <p className="text-muted leading-relaxed">
+        <p className="text-muted leading-relaxed mb-4">
           If payments are delayed more than 14 days, we may suspend the work. For delays over 30 days, a 0.1%/day penalty may apply.
+        </p>
+        <h3 id="semnatura-electronica" className="text-xl font-semibold text-foreground mb-3 mt-4 scroll-mt-28">4.6 Electronic Signature</h3>
+        <p className="text-muted leading-relaxed mb-4">
+          Service contracts may be signed electronically through the Blueprint Studio Works client portal. By checking the consent box and applying your drawn digital signature, you confirm that you have read the contract, agree to its contents, and accept the use of a simple electronic signature under Regulation (EU) No 910/2014 (eIDAS) and applicable Romanian law.
+        </p>
+        <ul className="list-disc list-inside space-y-2 text-muted leading-relaxed ml-4 mb-4">
+          <li>The signature applied in the portal represents your express consent to the document displayed.</li>
+          <li>The date, time, IP address, and client account identifier are recorded as evidence of signing.</li>
+          <li>You will receive a signed PDF copy by email and can download it anytime from your dashboard.</li>
+          <li>A simple electronic signature may not be equivalent to a handwritten signature or a qualified electronic signature for certain categories of documents; consult legal counsel where required.</li>
+        </ul>
+        <p className="text-muted leading-relaxed">
+          If you do not agree to electronic signing, contact us to discuss an alternative signing method where permitted by law.
         </p>
       </section>
 
@@ -463,54 +499,21 @@ const termsContent = {
 }
 
 export function TermsPage() {
-  const { language, translate } = useLanguage()
-  const formattedDate = new Date().toLocaleDateString(language === "ro" ? "ro-RO" : "en-US", {
+  const formattedDate = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
   })
 
   return (
-    <div className="relative">
-      <div className="container-custom py-20">
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6 }}
-          className="mb-8"
-        >
-          <Link to="/" className="inline-flex items-center gap-2 text-muted hover:text-foreground transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-            {translate({ ro: "Înapoi la pagina principală", en: "Back to the main page" })}
-          </Link>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-12"
-        >
-          <h1 className="font-bold text-foreground mb-4" style={{ fontSize: "clamp(2rem, 6vw, 3.75rem)" }}>
-            {translate({ ro: "Termeni și Condiții", en: "Terms & Conditions" })}
-          </h1>
-          <p className="text-lg text-muted max-w-3xl mx-auto">
-            {translate({ ro: "Ultima actualizare:", en: "Last updated:" })} {formattedDate}
-          </p>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.8 }}
-        >
-          <Card className="glass rounded-3xl shadow-2xl">
-            <CardContent className="p-8 md:p-12 space-y-8">
-              {language === "ro" ? termsContent.ro : termsContent.en}
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-    </div>
+    <LegalPageShell
+      eyebrow="Legal"
+      title="Terms &"
+      titleAccent="Conditions."
+      updatedLabel="Last updated:"
+      formattedDate={formattedDate}
+    >
+      {termsContent[LANG]}
+    </LegalPageShell>
   )
 }
