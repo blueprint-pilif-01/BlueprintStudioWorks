@@ -107,6 +107,13 @@
       "todos": []
     },
     {
+      "name": "IMB Romania",
+      "slug": "imbromania",
+      "codes": ["imbromania"],
+      "sourceDir": "../IMBRomania/dist",
+      "todos": []
+    },
+    {
       "name": "La Calul Alb",
       "slug": "calulalb",
       "codes": ["calulAlb"],

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const clientPortalController = require('../controllers/clientPortalController');
+const analyticsController = require('../controllers/analyticsController');
 const contractsController = require('../controllers/contractsController');
 const { authenticateToken, requireClient } = require('../middleware/auth');
 
@@ -9,6 +10,7 @@ router.use(requireClient);
 
 router.get('/dashboard', clientPortalController.getDashboard);
 router.get('/my-sites', clientPortalController.getMySites);
+router.get('/analytics', analyticsController.getPortalAnalytics);
 router.get('/my-packages', clientPortalController.getMyPackages);
 router.get('/my-contracts', contractsController.getMyContracts);
 router.get('/contracts/:id', contractsController.getContract);

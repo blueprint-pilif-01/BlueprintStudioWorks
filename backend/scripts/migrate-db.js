@@ -266,6 +266,63 @@ async function migrate() {
     `);
     console.log('  feedback');
 
+    // 17. analytics_events (privacy-conscious site analytics)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS analytics_events (
+        id BIGSERIAL PRIMARY KEY,
+        site_slug VARCHAR(100) NOT NULL,
+        event_type VARCHAR(40) NOT NULL DEFAULT 'pageview',
+        page_path TEXT,
+        page_url TEXT,
+        page_host VARCHAR(255),
+        page_title VARCHAR(255),
+        referrer TEXT,
+        referrer_host VARCHAR(255),
+        language VARCHAR(32),
+        device_type VARCHAR(32),
+        browser VARCHAR(64),
+        os VARCHAR(64),
+        viewport_width INTEGER,
+        viewport_height INTEGER,
+        screen_width INTEGER,
+        screen_height INTEGER,
+        visitor_hash VARCHAR(64),
+        session_hash VARCHAR(64),
+        ip_hash VARCHAR(64),
+        event_data JSONB DEFAULT '{}',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    const analyticsColumns = [
+      ['site_slug', 'VARCHAR(100)'],
+      ['event_type', "VARCHAR(40) DEFAULT 'pageview'"],
+      ['page_path', 'TEXT'],
+      ['page_url', 'TEXT'],
+      ['page_host', 'VARCHAR(255)'],
+      ['page_title', 'VARCHAR(255)'],
+      ['referrer', 'TEXT'],
+      ['referrer_host', 'VARCHAR(255)'],
+      ['language', 'VARCHAR(32)'],
+      ['device_type', 'VARCHAR(32)'],
+      ['browser', 'VARCHAR(64)'],
+      ['os', 'VARCHAR(64)'],
+      ['viewport_width', 'INTEGER'],
+      ['viewport_height', 'INTEGER'],
+      ['screen_width', 'INTEGER'],
+      ['screen_height', 'INTEGER'],
+      ['visitor_hash', 'VARCHAR(64)'],
+      ['session_hash', 'VARCHAR(64)'],
+      ['ip_hash', 'VARCHAR(64)'],
+      ['event_data', "JSONB DEFAULT '{}'::jsonb"],
+      ['created_at', 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'],
+    ];
+    for (const [column, type] of analyticsColumns) {
+      await client.query(`ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS ${column} ${type}`);
+    }
+    await client.query(`UPDATE analytics_events SET event_data = '{}'::jsonb WHERE event_data IS NULL`);
+    await client.query(`UPDATE analytics_events SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL`);
+    console.log('  analytics_events');
+
     // Add site_url and site_label to client_sites (external URL support)
     try {
       const hasSiteUrl = await client.query(`
@@ -308,6 +365,9 @@ async function migrate() {
       'CREATE INDEX IF NOT EXISTS idx_project_milestones_client ON project_milestones(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_activity_log_client ON activity_log(client_id)',
       'CREATE INDEX IF NOT EXISTS idx_activity_log_created ON activity_log(created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_analytics_events_site_created ON analytics_events(site_slug, created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_analytics_events_site_type_created ON analytics_events(site_slug, event_type, created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(site_slug, visitor_hash)',
     ];
     for (const q of indexes) {
       try {

@@ -108,6 +108,10 @@ export default {
       backdropBlur: {
         xs: '2px',
       },
+      boxShadow: {
+        // Brand-tinted elevation (cyan→indigo bloom) for liquid-glass surfaces
+        '3xl': '0 2px 4px rgba(15,23,48,0.05), 0 18px 40px -14px rgba(15,23,48,0.22), 0 44px 88px -30px rgba(74,92,178,0.32)',
+      },
       backgroundImage: {
         'glass-gradient': 'linear-gradient(180deg, rgba(255,255,255,0.70), rgba(255,255,255,0.45))',
         'glass-gradient-strong': 'linear-gradient(180deg, rgba(255,255,255,0.24), rgba(255,255,255,0.16))',

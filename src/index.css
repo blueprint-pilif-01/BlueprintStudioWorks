@@ -121,6 +121,15 @@
     transform: scale(0.97);
   }
 
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid rgba(0, 130, 180, 0.72);
+    outline-offset: 3px;
+  }
+
   input:focus,
   textarea:focus,
   select:focus {
@@ -677,10 +686,6 @@
 }
 
 @layer utilities {
-  .text-gradient {
-    @apply bg-gradient-to-r from-primary-500 via-secondary-500 to-accent-500 bg-clip-text text-transparent;
-  }
-
   .container-custom {
     @apply max-w-7xl mx-auto px-6 md:px-8;
   }
@@ -1188,6 +1193,15 @@ body.is-paused * {
    REDUCED MOTION
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
   .blob,
   .blob-stage,
   .blob-stage-edge,

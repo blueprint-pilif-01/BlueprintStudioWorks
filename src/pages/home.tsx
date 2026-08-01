@@ -1,5 +1,5 @@
 import { memo } from "react"
-import { motion } from "framer-motion"
+import { motion, useReducedMotion } from "framer-motion"
 import { ArrowRight, Zap, Clock, Sparkles } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
@@ -88,6 +88,7 @@ export const HomePage = memo(() => {
   const { language, translate } = useLanguage()
   const highlights = highlightContent[language]
   const morphTexts = [...morphingTexts[language]]
+  const reduce = useReducedMotion()
 
   return (
     <div className="relative">
@@ -98,7 +99,7 @@ export const HomePage = memo(() => {
           <div className="max-w-4xl mx-auto text-center">
             {/* Glass card with hero content */}
             <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              initial={reduce ? false : { opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.8, ease: "easeOut" }}
               className="glass rounded-3xl p-4 sm:p-6 md:p-8 lg:p-12 shadow-2xl"
@@ -106,13 +107,13 @@ export const HomePage = memo(() => {
               <motion.h1
                 className="font-bold text-foreground leading-tight"
                 style={{ fontSize: "clamp(2.5rem, 8vw, 5rem)" }}
-                initial={{ opacity: 0, y: 30 }}
+                initial={reduce ? false : { opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2, duration: 0.8 }}
               >
                 <motion.span
                   className="block"
-                  initial={{ opacity: 0 }}
+                  initial={reduce ? false : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.4, duration: 0.8 }}
                 >
@@ -122,7 +123,7 @@ export const HomePage = memo(() => {
 
               <motion.div
                 className="mb-12"
-                initial={{ opacity: 0, y: 20 }}
+                initial={reduce ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.6, duration: 0.8 }}
                 style={{ fontSize: "clamp(2.5rem, 8vw, 5rem)", minHeight: "clamp(2.5rem, 8vw, 5rem)" }}
@@ -136,7 +137,7 @@ export const HomePage = memo(() => {
               <motion.p
                 className="text-muted max-w-3xl mx-auto mb-8 mt-4"
                 style={{ fontSize: "clamp(1rem, 3vw, 1.25rem)" }}
-                initial={{ opacity: 0, y: 20 }}
+                initial={reduce ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.8, duration: 0.8 }}
               >
@@ -148,7 +149,7 @@ export const HomePage = memo(() => {
 
               <motion.div
                 className="flex flex-col sm:flex-row gap-4 justify-center items-center"
-                initial={{ opacity: 0, y: 20 }}
+                initial={reduce ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.8, duration: 0.8 }}
               >
@@ -178,13 +179,7 @@ export const HomePage = memo(() => {
                   >
                     <Button size="lg" variant="outline" className="group">
                       {translate({ ro: "Vezi portofoliul", en: "See the portfolio" })}
-                      <motion.span
-                        className="ml-2 inline-block"
-                        animate={{ x: [0, 4, 0] }}
-                        transition={{ duration: 1.5, repeat: Infinity }}
-                      >
-                        →
-                      </motion.span>
+                      <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
                     </Button>
                   </motion.div>
                 </Link>
@@ -201,10 +196,10 @@ export const HomePage = memo(() => {
             {highlights.map((highlight, index) => (
               <motion.div
                 key={highlight.title}
-                initial={{ opacity: 0, y: 20 }}
+                initial={reduce ? false : { opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: index * 0.2, duration: 0.6 }}
+                transition={{ delay: reduce ? 0 : index * 0.2, duration: 0.6 }}
               >
                 <HighlightCard 
                   icon={highlight.icon}

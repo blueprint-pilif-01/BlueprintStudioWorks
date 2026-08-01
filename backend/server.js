@@ -27,7 +27,7 @@ try {
   process.exit(1);
 }
 
-let authRoutes, clientsRoutes, portalRoutes, packagesRoutes, contractsRoutes, publicRoutes;
+let authRoutes, clientsRoutes, portalRoutes, packagesRoutes, contractsRoutes, publicRoutes, analyticsRoutes;
 try {
   authRoutes = require('./routes/auth');
   clientsRoutes = require('./routes/clients');
@@ -35,6 +35,7 @@ try {
   packagesRoutes = require('./routes/packages');
   contractsRoutes = require('./routes/contracts');
   publicRoutes = require('./routes/public');
+  analyticsRoutes = require('./routes/analytics');
   log('All route modules loaded');
 } catch (e) {
   log(`FATAL: Cannot load routes: ${e.stack || e.message}`);
@@ -44,6 +45,29 @@ try {
 const app = express();
 const PORT = process.env.PORT || 3001;
 let lastEmailVerify = { configured: false, ok: false, error: 'Email transport not checked yet' };
+
+app.get('/tracker.js', (req, res) => {
+  const trackerPath = [
+    path.join(__dirname, 'public', 'tracker.js'),
+    path.join(__dirname, '..', 'public', 'tracker.js'),
+  ].find((candidate) => fs.existsSync(candidate));
+
+  if (!trackerPath) {
+    log('tracker.js missing from backend/public and ../public');
+    return res.status(404).send('Tracker not found');
+  }
+
+  res.type('application/javascript; charset=utf-8');
+  res.set('Cache-Control', 'public, max-age=300');
+  res.sendFile(trackerPath);
+});
+
+app.use('/api/analytics', cors({
+  origin: true,
+  credentials: false,
+  methods: ['POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type'],
+}), express.json({ limit: '64kb' }), analyticsRoutes);
 
 const defaultCorsOrigins = [
   'http://localhost:5173',

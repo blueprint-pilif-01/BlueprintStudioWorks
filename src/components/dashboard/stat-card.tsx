@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,12 +20,13 @@ const iconColors: Record<string, string> = {
 };
 
 export function StatCard({ title, value, subtitle, icon: Icon, variant = "default", className }: StatCardProps) {
+  const reduce = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={reduce ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className={cn(
-        "rounded-2xl bg-white border border-gray-200/80 p-5 shadow-sm hover:shadow-md transition-shadow",
+        "rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary-500/20 hover:shadow-md dark:hover:border-primary-500/30",
         className
       )}
     >
