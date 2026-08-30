@@ -1,221 +1,126 @@
 # Blueprint Studio Works
 
-A modern, responsive website built with the latest web technologies, featuring stunning glassmorphism effects and fluid animations.
+Blueprint Studio Works is a full-stack studio website and client management platform. It combines a public portfolio and service catalogue with secure client and administrator workspaces for managing projects, packages, contracts, feedback, and delivery progress.
 
-## 🚀 Tech Stack
+## Problem it solves
 
-- **Vite** - Fast build tool and development server
-- **React 18** - Latest React with concurrent features
-- **TypeScript** - Type-safe development
-- **Tailwind CSS** - Utility-first CSS framework
-- **Framer Motion** - Smooth animations and micro-interactions
-- **Lucide React** - Modern, beautiful icons
-- **React Router** - Client-side routing
+Small web studios often separate marketing, lead capture, project tracking, contracts, and client communication across unrelated tools. This project brings those workflows into one branded platform so prospects can understand the studio's work and existing clients can follow delivery from a single account.
 
-## ✨ Features
+## Core capabilities
 
-- 🎨 **Glassmorphism Design** - Beautiful glass-like UI components
-- 🌊 **Fluid Animations** - Smooth transitions and micro-interactions
-- 📱 **Responsive Design** - Perfect on all devices and screen sizes
-- ⚡ **High Performance** - Optimized loading and rendering
-- 🎯 **SEO Optimized** - Proper meta tags and structured data
-- ♿ **Accessible** - WCAG compliant with proper ARIA labels
-- 🛠 **Type Safe** - Full TypeScript coverage
-- 🎭 **Motion Reduced** - Respects user accessibility preferences
+### Public website
 
-## 🏗 Project Structure
+- Studio overview, service packages, pricing, and contact flow
+- Portfolio with dedicated case-study pages
+- Responsive navigation, page transitions, reduced-motion support, and cookie consent
+- Route-level code splitting for faster initial loading
+- English and Romanian interface support
 
+### Client portal
+
+- Secure account access and invitation acceptance
+- Project overview and live delivery progress
+- Website and package information
+- Contract review and digital signing
+- Support and feedback workflows
+
+### Administration
+
+- Client and account management
+- Package and project-site management
+- Contract templates, contract generation, and status tracking
+- Feedback review and activity history
+- Role-based access for client and administrator areas
+
+### Backend services
+
+- REST API built with Express
+- PostgreSQL persistence
+- JWT authentication and password hashing
+- SMTP email notifications
+- PDF contract generation and signature handling
+- Request rate limiting, CORS configuration, and file uploads
+
+## Technology
+
+### Frontend
+
+- React 19
+- TypeScript
+- Vite 7
+- React Router 7
+- Tailwind CSS
+- Framer Motion
+- Radix UI primitives
+
+### Backend
+
+- Node.js and Express
+- PostgreSQL
+- JSON Web Tokens and bcrypt
+- Nodemailer
+- PDF-Lib
+
+## Repository structure
+
+```text
+BlueprintStudioWorks/
+|-- backend/               Express API, database scripts, and email services
+|-- config/                Project-site configuration
+|-- public/                Static assets and synchronized client sites
+|-- scripts/               Build and content synchronization utilities
+|-- src/
+|   |-- components/        Shared UI, layout, authentication, and dashboard components
+|   |-- contexts/          Authentication, language, theme, and transition state
+|   |-- hooks/             API, animation, accessibility, and performance hooks
+|   |-- lib/               API client and project-site utilities
+|   `-- pages/             Public pages, case studies, client portal, and administration
+`-- package.json           Frontend scripts and dependencies
 ```
-src/
-├── components/
-│   ├── ui/           # Reusable UI components
-│   └── layout/       # Layout components (Header, Footer)
-├── pages/            # Page components
-├── hooks/            # Custom React hooks
-├── lib/              # Utility functions
-└── assets/           # Static assets
-```
 
-## 🎨 Design System
+## Local development
 
-### Colors
-- **Primary**: Blue gradient (#00d0ff)
-- **Secondary**: Purple gradient (#7a5cff) 
-- **Accent**: Pink gradient (#ff7ad9)
-- **Background**: Light blue (#f4f7fb)
-- **Foreground**: Dark blue (#0f1730)
+### Frontend
 
-### Typography
-- **Font Family**: Poppins (Google Fonts)
-- **Weights**: 300, 400, 600, 700, 800
-
-### Components
-- **Glass Cards**: Translucent backgrounds with backdrop blur
-- **Animated Blobs**: Floating background elements
-- **Modern Buttons**: Glass effect with hover animations
-- **Responsive Grid**: CSS Grid with Tailwind utilities
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Node.js 18+ 
-- npm or yarn
-
-### Installation
-
-1. Clone the repository
-```bash
-git clone <your-private-repo-url>
-cd BlueprintWorking
-```
-
-2. Install dependencies
 ```bash
 npm install
-```
-
-3. Start the development server
-```bash
 npm run dev
 ```
 
-4. Open [http://localhost:5173](http://localhost:5173) in your browser
+The development server runs at `http://localhost:5173` by default.
 
-### Build for Production
+### Backend
 
 ```bash
+cd backend
+npm install
+```
+
+Copy `backend/.env.example` to `backend/.env`, provide the local database, JWT, CORS, and SMTP values, then initialize the database:
+
+```bash
+npm run db:migrate
+npm run db:seed-admin
+npm run db:seed-packages
+npm run dev
+```
+
+The API runs at `http://localhost:3001` by default.
+
+## Quality checks
+
+```bash
+npm run type-check
+npm run lint
 npm run build
 ```
 
-### Preview Production Build
+The production build is written to `dist/`.
 
-```bash
-npm run preview
-```
+## Configuration
 
-## 📄 Pages
+The frontend API location is configured through the Vite environment files. Backend configuration is documented in `backend/.env.example`; do not commit production credentials or secrets.
 
-- **Home** (`/`) - Hero section with animated blobs and highlights
-- **Portfolio** (`/portfolio`) - Project showcase with filtering
-- **Pricing** (`/pricing`) - Service packages and pricing
-- **Contact** (`/contact`) - Contact form with validation
-- **Tracker** (`/tracker`) - Project progress tracking
+## License
 
-## 🎯 Key Components
-
-### BackgroundEffects
-Handles animated blob backgrounds with different variants:
-- `hero` - Multiple floating blobs for homepage
-- `edge` - Side blobs for content pages  
-- `minimal` - Simple grid background
-
-### Glass Components
-- `Button` - Glass buttons with hover effects
-- `Card` - Glass cards with blur effects
-- `Input/Textarea` - Glass form controls
-- `Progress` - Animated progress bars
-
-### Layout Components
-- `Header` - Responsive navigation with mobile menu
-- `Footer` - Site footer with links
-- `Layout` - Main layout wrapper with background effects
-
-## 🛠 Development
-
-### Code Style
-- ESLint configuration for code quality
-- TypeScript strict mode enabled
-- Prettier for code formatting
-
-### Performance Optimizations
-- Lazy loading for images
-- Intersection Observer for animations
-- Reduced motion support
-- Error boundaries for graceful failures
-
-### Accessibility
-- Semantic HTML structure
-- ARIA labels and roles
-- Keyboard navigation support
-- Screen reader compatibility
-- Color contrast compliance
-
-## 📱 Responsive Design
-
-The site is fully responsive with breakpoints:
-- Mobile: 0-768px
-- Tablet: 768-1024px  
-- Desktop: 1024px+
-
-All components adapt seamlessly across devices with mobile-first design principles.
-
-## 🎨 Animations
-
-Powered by Framer Motion with:
-- Page transitions
-- Scroll-triggered animations
-- Hover micro-interactions
-- Loading states
-- Gesture support
-
-Respects user's `prefers-reduced-motion` setting for accessibility.
-
-## 🔧 Customization
-
-### Colors
-Edit the color palette in `tailwind.config.js`:
-
-```js
-colors: {
-  primary: {
-    500: '#00d0ff', // Your primary color
-  },
-  // ... other colors
-}
-```
-
-### Fonts
-Update font configuration in `src/index.css`:
-
-```css
-@import url('https://fonts.googleapis.com/css2?family=YourFont:wght@300;400;600;700;800&display=swap');
-```
-
-### Components
-All components are highly customizable through:
-- Tailwind utility classes
-- CSS custom properties
-- Component props
-- Variant configurations
-
-## 📦 Building & Deployment
-
-### Static Deployment
-The built files can be deployed to any static hosting service:
-- Vercel
-- Netlify
-- AWS S3
-- Cloudflare Pages
-
-### Environment Variables
-No environment variables required for basic functionality.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## 📄 License
-
-This project is proprietary to Blueprint Studio Works.
-
-## 🆘 Support
-
-For support, email contact@blueprintstudioworks.ro.
-
----
-
-Made with ❤️ by Blueprint Studio Works
+This is proprietary software developed for Blueprint Studio Works. No licence is granted for reuse, redistribution, or commercial deployment.
