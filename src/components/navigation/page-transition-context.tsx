@@ -8,18 +8,12 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react"
-import { flushSync } from "react-dom"
-import { gsap } from "gsap"
 import { useLocation, useNavigationType } from "react-router-dom"
-import { layoutForPath, logoLayoutRef, patchLogoLayout } from "@/components/hero/logo-layout-context"
+import { layoutForPath, patchLogoLayout } from "@/components/hero/logo-layout-context"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { scrollToTop } from "@/hooks/use-smooth-scroll"
 import {
-  isBlueprintTransition,
   shouldAnimateRouteChange,
 } from "@/hooks/use-process-navigate"
-import { blueprintTransition } from "./process-transition-motion"
-import { whiteFadeEnter, whiteFadeLeave, resetPageStyles } from "./page-transition-motion"
 
 export type TransitionSnapshot = {
   active: boolean
@@ -42,6 +36,18 @@ type PageTransitionContextValue = {
 }
 
 const PageTransitionContext = createContext<PageTransitionContextValue | null>(null)
+
+type KillableTransition = { kill: () => void }
+let transitionRuntimePromise: ReturnType<typeof importTransitionRuntime> | null = null
+
+function importTransitionRuntime() {
+  return import("./page-transition-runtime")
+}
+
+export function preloadPageTransitionRuntime() {
+  transitionRuntimePromise ??= importTransitionRuntime()
+  return transitionRuntimePromise
+}
 
 export const pageTransitionRef: MutableRefObject<TransitionSnapshot> = {
   current: {
@@ -101,7 +107,8 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
     progress: 0,
     origin: [0.5, 0.5],
   })
-  const tweenRef = useRef<gsap.core.Timeline | null>(null)
+  const tweenRef = useRef<KillableTransition | null>(null)
+  const transitionIdRef = useRef(0)
 
   const sync = useCallback((patch: Partial<TransitionSnapshot>) => {
     snapshotRef.current = { ...snapshotRef.current, ...patch }
@@ -113,63 +120,36 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
       if (snapshotRef.current.active) return
 
       tweenRef.current?.kill()
-
-      const blueprint = isBlueprintTransition(from, to)
-
-      if (!blueprint) {
-        resetPageStyles()
-      }
+      const transitionId = ++transitionIdRef.current
 
       setIsTransitioning(true)
       sync({ active: true, progress: 0, origin })
 
       document.documentElement.classList.add("is-page-transitioning")
 
-      const tl = gsap.timeline({
-        onComplete: () => {
+      void preloadPageTransitionRuntime()
+        .then(({ runPageTransition }) => {
+          if (transitionIdRef.current !== transitionId || !snapshotRef.current.active) return
+          tweenRef.current = runPageTransition({
+            to,
+            from,
+            onNavigate,
+            onComplete: () => {
+              if (transitionIdRef.current !== transitionId) return
+              tweenRef.current = null
+              sync({ active: false, progress: 0 })
+              setIsTransitioning(false)
+              document.documentElement.classList.remove("is-page-transitioning")
+            },
+          })
+        })
+        .catch(() => {
+          if (transitionIdRef.current !== transitionId) return
+          onNavigate()
           sync({ active: false, progress: 0 })
           setIsTransitioning(false)
           document.documentElement.classList.remove("is-page-transitioning")
-          if (!blueprint) resetPageStyles()
-        },
-      })
-
-      tweenRef.current = tl
-
-      if (blueprint) {
-        tl.add(
-          blueprintTransition({
-            direction: to === "/" ? "to-hero" : "to-process",
-            destination: to,
-            snapshotRef: logoLayoutRef,
-            onSync: patchLogoLayout,
-            onNavigate: () => {
-              flushSync(() => {
-                onNavigate()
-              })
-              scrollToTop(true)
-            },
-          }),
-          0
-        )
-        return
-      }
-
-      // Simple white fade for menu / standard route changes
-      tl.add(whiteFadeLeave(), 0)
-
-      tl.call(
-        () => {
-          flushSync(() => {
-            onNavigate()
-          })
-          scrollToTop(true)
-        },
-        undefined,
-        ">"
-      )
-
-      tl.call(() => whiteFadeEnter(), undefined, ">")
+        })
     },
     [sync]
   )

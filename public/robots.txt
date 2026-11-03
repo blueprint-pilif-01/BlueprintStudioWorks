@@ -1,11 +1,11 @@
 # Blueprint Studio Works - Robots.txt
-# https://blueprintstudioworks.ro
+# https://blueprint-studio-works.ro
 
 User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://blueprintstudioworks.ro/sitemap.xml
+Sitemap: https://blueprint-studio-works.ro/sitemap.xml
 
 # Optimal crawl rate
 Crawl-delay: 1
@@ -21,6 +21,12 @@ Disallow: /reset-password
 
 # Allow all search engines
 User-agent: Googlebot
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
+User-agent: AdsBot-Google-Mobile
 Allow: /
 
 User-agent: Bingbot

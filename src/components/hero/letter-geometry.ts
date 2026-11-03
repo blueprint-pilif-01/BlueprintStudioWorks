@@ -1,5 +1,7 @@
 import * as THREE from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
+import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js"
+import { FontLoader, type FontData } from "three/examples/jsm/loaders/FontLoader.js"
 import {
   LOGO_BASELINE_Y,
   LOGO_GLYPHS,
@@ -7,21 +9,43 @@ import {
   LOGO_TEXTURE_SIZE,
   type GlyphContour,
 } from "./logo-glyph-paths"
+import type {
+  BuiltLetter,
+  BuiltSubtitle,
+  BuiltWord,
+  LogoGeometryQuality,
+} from "./logo-geometry-types"
+
+export type {
+  BuiltLetter,
+  BuiltSubtitle,
+  BuiltWord,
+  LogoGeometryQuality,
+} from "./logo-geometry-types"
 
 /**
  * The custom Blueprint glyphs are traced from the high-resolution source logo,
  * then independently extruded. No substitute font is involved.
  */
 
-const EXTRUDE_OPTIONS: THREE.ExtrudeGeometryOptions = {
+const FULL_EXTRUDE_OPTIONS: THREE.ExtrudeGeometryOptions = {
   depth: 0.1,
   bevelEnabled: true,
   bevelThickness: 0.018,
   bevelSize: 0.016,
   bevelOffset: 0,
-  bevelSegments: 12,
-  curveSegments: 72,
+  // The traced source already contains dense contours. Higher values only
+  // resample the same curves into millions of duplicate triangles; 3/4 keeps
+  // the desktop bevel visually smooth even at the logo's maximum DPR.
+  bevelSegments: 3,
+  curveSegments: 4,
   steps: 1,
+}
+
+const LITE_EXTRUDE_OPTIONS: THREE.ExtrudeGeometryOptions = {
+  ...FULL_EXTRUDE_OPTIONS,
+  bevelSegments: 2,
+  curveSegments: 2,
 }
 
 function signedArea(contour: GlyphContour) {
@@ -174,13 +198,10 @@ function mapLogoTexture(geometry: THREE.BufferGeometry, sourceX: number) {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2))
 }
 
-export type BuiltLetter = {
-  char: string
-  geometry: THREE.BufferGeometry
-  advance: number
-}
-
-export function buildLetterGeometry(char: string): BuiltLetter {
+export function buildLetterGeometry(
+  char: string,
+  quality: LogoGeometryQuality = "full"
+): BuiltLetter {
   const glyph = LOGO_GLYPHS[char]
   if (!glyph) {
     return {
@@ -190,10 +211,12 @@ export function buildLetterGeometry(char: string): BuiltLetter {
     }
   }
 
+  const extrudeOptions =
+    quality === "lite" ? LITE_EXTRUDE_OPTIONS : FULL_EXTRUDE_OPTIONS
   const shapes = char === "t" ? [sculptedTShape()] : contoursToShapes(glyph.contours)
   const parts = shapes.map((shape) => {
-    const geometry = new THREE.ExtrudeGeometry(shape, EXTRUDE_OPTIONS)
-    geometry.translate(0, 0, -EXTRUDE_OPTIONS.depth! / 2)
+    const geometry = new THREE.ExtrudeGeometry(shape, extrudeOptions)
+    geometry.translate(0, 0, -extrudeOptions.depth! / 2)
     mapLogoTexture(geometry, glyph.sourceX)
     return geometry
   })
@@ -208,16 +231,8 @@ export function buildLetterGeometry(char: string): BuiltLetter {
 
 export const WORD_LETTERS = "blueprint.".split("")
 
-export type BuiltWord = {
-  letters: BuiltLetter[]
-  positions: number[]
-  totalWidth: number
-  /** Center x for STUDIO WORKS under the "print." portion */
-  subtitleAnchorX: number
-}
-
-export function buildWord(): BuiltWord {
-  const letters = WORD_LETTERS.map(buildLetterGeometry)
+export function buildWord(quality: LogoGeometryQuality = "full"): BuiltWord {
+  const letters = WORD_LETTERS.map((char) => buildLetterGeometry(char, quality))
   const positions = letters.map((letter) => {
     const glyph = LOGO_GLYPHS[letter.char]
     return glyph ? glyph.sourceX / LOGO_SOURCE_SCALE : 0
@@ -238,4 +253,33 @@ export function buildWord(): BuiltWord {
     totalWidth,
     subtitleAnchorX,
   }
+}
+
+export function buildSubtitleGeometry(
+  fontData: FontData,
+  quality: LogoGeometryQuality = "full"
+): BuiltSubtitle {
+  const lite = quality === "lite"
+  const font = new FontLoader().parse(fontData)
+  const geometry = new TextGeometry("STUDIO WORKS", {
+    font,
+    size: 0.155,
+    depth: 0.032,
+    bevelEnabled: !lite,
+    bevelThickness: 0.006,
+    bevelSize: 0.004,
+    bevelSegments: lite ? 2 : 5,
+    curveSegments: lite ? 3 : 16,
+  })
+
+  geometry.computeBoundingBox()
+  const width = geometry.boundingBox
+    ? geometry.boundingBox.max.x - geometry.boundingBox.min.x
+    : 1.5
+  geometry.center()
+  geometry.computeVertexNormals()
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+
+  return { geometry, width }
 }

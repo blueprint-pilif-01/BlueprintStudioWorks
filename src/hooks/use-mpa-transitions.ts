@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 export function useMPATransitions() {
-  console.log('🎯 useMPATransitions hook called')
   const [isTransitioning, setIsTransitioning] = useState(true) // Force true for testing
   const [transitionDirection, setTransitionDirection] = useState<'leave' | 'enter'>('enter') // Force enter for testing
   const navigate = useNavigate()
@@ -21,32 +20,26 @@ export function useMPATransitions() {
       return
     }
 
-    console.log('🚀 Starting MPA transition to:', path)
     setTransitionDirection('leave')
     setIsTransitioning(true)
 
     // Navigate after transition
     setTimeout(() => {
-      console.log('📍 Navigating to:', path)
       navigate(path)
     }, 300)
   }, [isTransitioning, navigate])
 
   // Run enter animation on page load
   useEffect(() => {
-    console.log('🔄 useEffect for enter animation called')
     if (isAnimationsDisabled()) {
-      console.log('⚠️ Animations disabled, skipping enter animation')
       return
     }
 
     // Force enter animation for testing
-    console.log('✨ Running enter animation IMMEDIATELY')
     setTransitionDirection('enter')
     setIsTransitioning(true)
 
     const timer = setTimeout(() => {
-      console.log('🏁 Enter animation completed')
       setIsTransitioning(false)
     }, 2000) // Longer for testing
 
@@ -55,7 +48,6 @@ export function useMPATransitions() {
 
   // Handle transition end
   const handleTransitionEnd = useCallback(() => {
-    console.log('🏁 Transition completed')
     setIsTransitioning(false)
   }, [])
 

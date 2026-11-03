@@ -7,7 +7,7 @@ import { maxDpr, sceneAntialias, scenePowerPreference } from "@/lib/device"
 import { AdaptiveQuality } from "@/components/three/adaptive-quality"
 import { BlueprintSparkEnvironment } from "./blueprint-spark-environment"
 
-const PHONE_MODEL_URL = "/models/rotary-phone.glb"
+const PHONE_MODEL_URL = "/models/rotary-phone.optimized.glb"
 
 function RotaryPhoneModel({ reducedMotion }: { reducedMotion: boolean }) {
   const groupRef = useRef<THREE.Group>(null)
@@ -60,20 +60,11 @@ function RotaryPhoneModel({ reducedMotion }: { reducedMotion: boolean }) {
 
   const phone = useMemo(() => {
     const model = scene.clone(true)
-    const cordMeshes: THREE.Mesh[] = []
 
     model.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return
 
       const original = object.material as THREE.Material
-
-      // The coiled handset cord (Material.007) is a dense procedural tube and the
-      // single heaviest piece of the model. Collect it here and remove it below;
-      // nothing else references it, so the rest of the phone stays intact.
-      if (original.name === "Material.007") {
-        cordMeshes.push(object)
-        return
-      }
 
       object.castShadow = true
       object.receiveShadow = true
@@ -95,23 +86,6 @@ function RotaryPhoneModel({ reducedMotion }: { reducedMotion: boolean }) {
           object.material = materials.cavity
       }
     })
-
-    // Measure framing from the original model (cord included) so the phone keeps
-    // its exact current size and position, then drop the cord geometry.
-    const bounds = new THREE.Box3().setFromObject(model)
-    const size = bounds.getSize(new THREE.Vector3())
-    const center = bounds.getCenter(new THREE.Vector3())
-
-    for (const mesh of cordMeshes) {
-      mesh.removeFromParent()
-      mesh.geometry.dispose()
-    }
-
-    const fitPadding = 1.06
-    const fittedScale = 2.85 / (Math.max(size.x, size.y, size.z) * fitPadding)
-
-    model.scale.setScalar(fittedScale)
-    model.position.copy(center).multiplyScalar(-fittedScale)
     return model
   }, [materials, scene, sparkleMaterial])
 
@@ -141,7 +115,7 @@ function RotaryPhoneModel({ reducedMotion }: { reducedMotion: boolean }) {
       position={[0, 0.06, 0]}
       rotation={[0.04, -0.34, -0.015]}
     >
-      <primitive object={phone} />
+      <primitive object={phone} dispose={null} />
     </group>
   )
 }

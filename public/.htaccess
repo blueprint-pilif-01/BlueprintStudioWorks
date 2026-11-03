@@ -17,7 +17,17 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule \.(js|mjs|css|png|jpe?g|gif|webp|svg|avif|ico|bmp|mp4|webm|mov|ogg|mp3|wav|woff2?|ttf|otf|eot|pdf|json|webmanifest)$ - [R=404,L,NC]
 
-# Handle React Router - redirect all route requests to index.html
+# Keep the church/youth preview inside its own app on direct links and refresh.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^client-sites/biserica-vertical(?:/.*)?$ /client-sites/biserica-vertical/index.html [L]
+
+# Keep MAMAYAH product and collection URLs inside the client presentation.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^client-sites/mamayah(?:/.*)?$ /client-sites/mamayah/index.html [L]
+
+# Blueprint application routes.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ /index.html [L]

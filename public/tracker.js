@@ -23,6 +23,10 @@
     .filter(Boolean);
   var jsonField = script.getAttribute("data-consent-json-field") || "";
   var privacyUrl = script.getAttribute("data-privacy-url") || "";
+  var ignorePaths = (script.getAttribute("data-ignore-paths") || "")
+    .split(",")
+    .map(function (value) { return value.trim(); })
+    .filter(Boolean);
   var started = false;
   var routePatched = false;
   var lastPageKey = "";
@@ -674,7 +678,18 @@
     };
   }
 
+  function isIgnoredPath() {
+    var path = window.location.pathname || "/";
+    for (var i = 0; i < ignorePaths.length; i += 1) {
+      var prefix = ignorePaths[i];
+      if (!prefix) continue;
+      if (path === prefix || path.indexOf(prefix + "/") === 0) return true;
+    }
+    return false;
+  }
+
   function send(type, eventData, useBeacon) {
+    if (isIgnoredPath()) return;
     var body = JSON.stringify(payload(type, eventData));
     if (useBeacon && navigator.sendBeacon) {
       var blob = new Blob([body], { type: "application/json" });

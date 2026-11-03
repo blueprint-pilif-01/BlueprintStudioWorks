@@ -1,9 +1,13 @@
 import { Environment, Lightformer } from "@react-three/drei"
+import { getPerformanceTier } from "@/lib/device"
 
 /** Prismatic glass star — lavender body, cyan/magenta/violet edge highlights. */
 export function BlueprintSparkEnvironment() {
+  const tier = getPerformanceTier()
+  const resolution = tier === "lite" ? 64 : tier === "balanced" ? 128 : 256
+
   return (
-    <Environment resolution={256} frames={1} background={false}>
+    <Environment resolution={resolution} frames={1} background={false}>
       <color attach="background" args={["#c4b0e8"]} />
       <Lightformer
         form="rect"

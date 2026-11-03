@@ -7,6 +7,7 @@ type NavGlassButtonProps = {
   label: string
   active?: boolean
   onPress: () => void
+  onIntent?: () => void
   className?: string
   ariaLabel?: string
   accent?: "default" | "contact"
@@ -17,6 +18,7 @@ export function NavGlassButton({
   label,
   active,
   onPress,
+  onIntent,
   className,
   ariaLabel,
   accent = "default",
@@ -58,6 +60,9 @@ export function NavGlassButton({
         aria-label={ariaLabel ?? label}
         aria-current={active ? "page" : undefined}
         onClick={onPress}
+        onPointerEnter={onIntent}
+        onPointerDown={onIntent}
+        onFocus={onIntent}
         onPointerMove={handlePointerMove}
         onPointerLeave={resetTilt}
         onPointerCancel={resetTilt}

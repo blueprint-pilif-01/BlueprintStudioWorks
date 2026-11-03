@@ -4,9 +4,10 @@ import * as THREE from "three"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { introSnapshotRef, markLogoSceneReady } from "./logo-intro-context"
 import { logoLayoutRef } from "./logo-layout-context"
-import { LOGO_TEXTURE_SIZE } from "./logo-glyph-paths"
+import { LOGO_TEXTURE_SIZE } from "./logo-geometry-constants"
 
-const LOGO_MASK_URL = "/logoheader.png"
+const LOGO_MASK_URL = "/logo-mask.webp"
+const LOGO_MASK_MOBILE_URL = "/logo-mask-mobile.webp"
 
 function introSmoothstep(edge0: number, edge1: number, x: number) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)))
@@ -170,9 +171,21 @@ void main() {
   vec3 colored = grainientColor(vLogoUv, time);
   vec3 meshGradient = mix(flatInk, colored, uGradientMix);
 
-  float facing = smoothstep(0.05, 0.82, abs(vViewNormal.z));
+  // The custom shader does not receive Three.js lights, so model a restrained
+  // studio key light here. It catches the bevel during the tilt and makes the
+  // mobile geometry read as polished 3D without another texture or render pass.
+  vec3 normal = normalize(vViewNormal);
+  vec3 keyDirection = normalize(vec3(-0.38, 0.52, 0.76));
+  float facing = smoothstep(0.05, 0.82, abs(normal.z));
   float facingShade = mix(1.0, mix(0.78, 1.0, facing), uGradientMix);
   meshGradient *= facingShade;
+  float bevel = 1.0 - smoothstep(0.58, 0.96, abs(normal.z));
+  float keyLight = dot(normal, keyDirection) * 0.5 + 0.5;
+  float bevelShade = mix(0.86, 1.08, keyLight);
+  meshGradient *= mix(1.0, bevelShade, bevel * uGradientMix);
+  vec3 reflection = reflect(-keyDirection, normal);
+  float sheen = pow(max(dot(reflection, vec3(0.0, 0.0, 1.0)), 0.0), 22.0);
+  meshGradient += vec3(0.16, 0.18, 0.24) * sheen * (0.22 + bevel * 0.78) * uGradientMix;
 
   vec2 rimTexel = 50.0 / uLogoTextureSize;
   // Diagonals reach the same Euclidean distance as the orthogonal taps so the
@@ -213,6 +226,7 @@ void main() {
 export function useLogoGradientMaterial(lite = false) {
   const gl = useThree((state) => state.gl)
   const reducedMotion = useReducedMotion()
+  const logoMaskUrl = lite ? LOGO_MASK_MOBILE_URL : LOGO_MASK_URL
   const [logoMask, setLogoMask] = useState<THREE.Texture>(() => createFallbackLogoMask())
 
   useEffect(() => {
@@ -220,7 +234,7 @@ export function useLogoGradientMaterial(lite = false) {
     const loader = new THREE.TextureLoader()
 
     loader.load(
-      LOGO_MASK_URL,
+      logoMaskUrl,
       (texture) => {
         if (disposed) {
           texture.dispose()
@@ -245,7 +259,7 @@ export function useLogoGradientMaterial(lite = false) {
     return () => {
       disposed = true
     }
-  }, [gl])
+  }, [gl, logoMaskUrl])
 
   const material = useMemo(
     () =>

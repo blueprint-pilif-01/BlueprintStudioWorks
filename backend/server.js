@@ -42,7 +42,7 @@ try {
   process.exit(1);
 }
 
-let authRoutes, clientsRoutes, portalRoutes, packagesRoutes, contractsRoutes, publicRoutes, analyticsRoutes;
+let authRoutes, clientsRoutes, portalRoutes, packagesRoutes, contractsRoutes, publicRoutes, analyticsRoutes, adminAnalyticsRoutes;
 try {
   authRoutes = require('./routes/auth');
   clientsRoutes = require('./routes/clients');
@@ -51,6 +51,7 @@ try {
   contractsRoutes = require('./routes/contracts');
   publicRoutes = require('./routes/public');
   analyticsRoutes = require('./routes/analytics');
+  adminAnalyticsRoutes = require('./routes/admin-analytics');
   log('All route modules loaded');
 } catch (e) {
   log(`FATAL: Cannot load routes: ${e.stack || e.message}`);
@@ -110,6 +111,10 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/clients', clientsRoutes);
+// Read-side analytics for the admin dashboard. Distinct from the public
+// `/api/analytics` ingest mount above, which is wide-open CORS by design —
+// this one sits behind the normal origin allowlist and an admin JWT.
+app.use('/api/admin/analytics', adminAnalyticsRoutes);
 app.use('/api/portal', portalRoutes);
 app.use('/api/packages', packagesRoutes);
 app.use('/api/contracts', contractsRoutes);

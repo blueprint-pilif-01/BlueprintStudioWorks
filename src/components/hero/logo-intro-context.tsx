@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -11,7 +12,7 @@ import {
 } from "react"
 import { useLocation } from "react-router-dom"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { startSitePreload } from "@/lib/site-preload"
+import { getPerformanceTier } from "@/lib/device"
 
 // Set true by the 3D logo canvas once its gradient mask has loaded and it is
 // rendering — the real signal that the hero is on screen, so the loader gates
@@ -127,7 +128,13 @@ function LogoLoadingBar({
 export function LogoIntroProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const reducedMotion = useReducedMotion()
+  const lite = getPerformanceTier() === "lite"
   const skip = reducedMotion || pathname !== "/"
+  // Mobile keeps the same choreography, compressed into a snappier cadence.
+  // The scene-ready gate above still prevents it from outrunning the 3D asset.
+  const preloadMs = lite ? 500 : MIN_PRELOAD_MS
+  const loadMs = lite ? 700 : LOAD_MS
+  const revealMs = lite ? 500 : REVEAL_MS
 
   const [phase, setPhase] = useState<LogoIntroPhase>(skip ? "complete" : "preload")
   const [progress, setProgress] = useState(skip ? 1 : 0)
@@ -135,12 +142,6 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
   const [revealT, setRevealT] = useState(skip ? 1 : 0)
   const [whiteOpacity, setWhiteOpacity] = useState(skip ? 0 : 1)
   const loadingBarStartRef = useRef(PRELOAD_BAR_CAP)
-
-  // Warm secondary pages only after the hero is complete. Competing downloads
-  // and module compilation during the logo reveal caused visible frame drops.
-  useEffect(() => {
-    if (pathname === "/" && phase === "complete") startSitePreload()
-  }, [pathname, phase])
 
   const snapshotRef = useRef<LogoIntroSnapshot>({
     phase: skip ? "complete" : "preload",
@@ -160,6 +161,19 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
   const setAssetProgress = useCallback(() => {}, [])
   const setSceneReady = useCallback(() => {}, [])
 
+  const contextValue = useMemo(
+    () => ({
+      phase,
+      progress,
+      revealT,
+      whiteOpacity,
+      setSceneReady,
+      setAssetProgress,
+      snapshotRef,
+    }),
+    [phase, progress, revealT, whiteOpacity, setSceneReady, setAssetProgress]
+  )
+
   useEffect(() => {
     syncSnapshot({ phase, progress, revealT, whiteOpacity })
   }, [phase, progress, revealT, whiteOpacity, syncSnapshot])
@@ -178,13 +192,13 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
     const tick = (now: number) => {
       if (start === null) start = now
       const elapsed = now - start
-      const timeP = Math.min(1, elapsed / MIN_PRELOAD_MS)
+      const timeP = Math.min(1, elapsed / preloadMs)
       // Time-driven while the hero mask initializes. Secondary routes are
       // intentionally not downloaded until this intro has finished.
       const paced = smoothstep(0, 1, timeP) * PRELOAD_BAR_CAP
       const stallCreep =
-        elapsed > MIN_PRELOAD_MS
-          ? smoothstep(MIN_PRELOAD_MS, MAX_WAIT_MS, elapsed) * 0.12
+        elapsed > preloadMs
+          ? smoothstep(preloadMs, MAX_WAIT_MS, elapsed) * 0.12
           : 0
       const nextBarProgress = Math.min(0.94, paced + stallCreep)
       if (Math.abs(nextBarProgress - lastBarPaint) >= 0.008) {
@@ -192,7 +206,7 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
         setBarProgress(nextBarProgress)
       }
 
-      const ready = elapsed >= MIN_PRELOAD_MS
+      const ready = elapsed >= preloadMs && isLogoSceneReady()
       if (ready || elapsed >= MAX_WAIT_MS) {
         loadingBarStartRef.current = nextBarProgress
         setPhase("loading")
@@ -203,7 +217,7 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
 
     raf = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(raf)
-  }, [phase, skip])
+  }, [phase, preloadMs, skip])
 
   // Phase 1 — loading: now that everything is loaded, reveal the B and let it
   // build up (flat black → colour) over a clean main thread, finishing the bar.
@@ -216,7 +230,7 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
 
     const tick = (now: number) => {
       if (start === null) start = now
-      const timeP = Math.min(1, (now - start) / LOAD_MS)
+      const timeP = Math.min(1, (now - start) / loadMs)
       const eased = smoothstep(0, 1, timeP)
 
       syncSnapshot({ progress: eased }, false)
@@ -239,7 +253,7 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
 
     raf = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(raf)
-  }, [phase, skip, syncSnapshot])
+  }, [loadMs, phase, skip, syncSnapshot])
 
   // Phase 2 — reveal: letters pop in, framing settles into place, white fades.
   useEffect(() => {
@@ -252,7 +266,7 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
     const start = performance.now()
 
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / REVEAL_MS)
+      const t = Math.min(1, (now - start) / revealMs)
       const eased = 1 - (1 - t) ** 2.4
       const white = 1 - smoothstep(0.12, 0.82, eased)
 
@@ -270,20 +284,10 @@ export function LogoIntroProvider({ children }: { children: ReactNode }) {
 
     raf = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(raf)
-  }, [phase, skip, syncSnapshot])
+  }, [phase, revealMs, skip, syncSnapshot])
 
   return (
-    <LogoIntroContext.Provider
-      value={{
-        phase,
-        progress,
-        revealT,
-        whiteOpacity,
-        setSceneReady,
-        setAssetProgress,
-        snapshotRef,
-      }}
-    >
+    <LogoIntroContext.Provider value={contextValue}>
       {children}
       <LogoLoadingBar progress={barProgress} phase={phase} />
     </LogoIntroContext.Provider>

@@ -47,7 +47,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { dashCard, dashToolbar, dashToolbarActive } from "@/components/dashboard/dashboard-ui";
 
-type SiteEntry = { slug: string; url: string | null; label: string | null };
+export type SiteEntry = { slug: string; url: string | null; label: string | null };
 type DashboardTab = "preview" | "analytics";
 type AnalyticsPeriod = "7d" | "30d" | "90d";
 type AnalyticsView = "overview" | "acquisition" | "behavior" | "quality";
@@ -875,7 +875,19 @@ function FunnelCard({ summary }: { summary: AnalyticsResponse["summary"] }) {
   );
 }
 
-function AnalyticsPanel({ site }: { site: SiteEntry }) {
+export function AnalyticsPanel({
+  site,
+  endpoint = "/api/portal/analytics",
+  showTrackerSnippet = true,
+  emptyTitle = "No analytics collected for this site yet.",
+  emptyDescription = "The preview can work before analytics starts. Tracking begins after this script exists on the live client site and visitors accept analytics cookies.",
+}: {
+  site: SiteEntry;
+  endpoint?: string;
+  showTrackerSnippet?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
+}) {
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
   const [analyticsView, setAnalyticsView] = useState<AnalyticsView>("overview");
   const [data, setData] = useState<AnalyticsResponse | null>(null);
@@ -885,11 +897,11 @@ function AnalyticsPanel({ site }: { site: SiteEntry }) {
   useEffect(() => {
     setLoading(true);
     setError("");
-    api<AnalyticsResponse>(`/api/portal/analytics?site=${encodeURIComponent(site.slug)}&period=${period}`)
+    api<AnalyticsResponse>(`${endpoint}?site=${encodeURIComponent(site.slug)}&period=${period}`)
       .then(setData)
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load analytics"))
       .finally(() => setLoading(false));
-  }, [site.slug, period]);
+  }, [endpoint, site.slug, period]);
 
   if (loading) {
     return (
@@ -977,19 +989,23 @@ function AnalyticsPanel({ site }: { site: SiteEntry }) {
         <div className="rounded-2xl border border-amber-200/80 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/20 p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">No analytics collected for this site yet.</p>
+              <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">{emptyTitle}</p>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-amber-900/80 dark:text-amber-200/80">
-                The preview can work before analytics starts. Tracking begins after this script exists on the live client site and visitors accept analytics cookies.
+                {emptyDescription}
               </p>
             </div>
             <span className="w-fit rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-amber-900 shadow-sm dark:bg-white/10 dark:text-amber-100">
               Slug: {site.slug}
             </span>
           </div>
-          <p className="mt-4 text-sm font-medium text-amber-950 dark:text-amber-100">Tracker snippet</p>
-          <code className="mt-3 block overflow-x-auto rounded-lg bg-white/80 dark:bg-gray-950/70 p-3 text-xs text-gray-800 dark:text-gray-200">
-            {trackerSnippet(site)}
-          </code>
+          {showTrackerSnippet ? (
+            <>
+              <p className="mt-4 text-sm font-medium text-amber-950 dark:text-amber-100">Tracker snippet</p>
+              <code className="mt-3 block overflow-x-auto rounded-lg bg-white/80 dark:bg-gray-950/70 p-3 text-xs text-gray-800 dark:text-gray-200">
+                {trackerSnippet(site)}
+              </code>
+            </>
+          ) : null}
         </div>
       )}
 
@@ -1248,6 +1264,7 @@ export function DashboardMySitePage() {
             <iframe
               src={resolveSiteUrl(activeSite)}
               title="Client site preview"
+              allow={activeSite.slug === 'biserica-vertical' ? "accelerometer 'self'; gyroscope 'self'" : undefined}
               className="w-full h-[calc(100vh-14rem)] min-h-[500px] border-0"
               sandbox="allow-scripts allow-same-origin allow-popups"
               referrerPolicy="no-referrer"

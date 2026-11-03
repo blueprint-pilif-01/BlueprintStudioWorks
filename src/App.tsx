@@ -53,6 +53,7 @@ const AdminContractTemplatesPage = lazy(() => import("@/pages/admin/contract-tem
 const AdminContractTemplateEditorPage = lazy(() => import("@/pages/admin/contract-template-editor").then(m => ({ default: m.AdminContractTemplateEditorPage })))
 const AdminContractSignaturePage = lazy(() => import("@/pages/admin/contract-signature").then(m => ({ default: m.AdminContractSignaturePage })))
 const AdminSitesManagePage = lazy(() => import("@/pages/admin/sites-manage").then(m => ({ default: m.AdminSitesManagePage })))
+const AdminAnalyticsPage = lazy(() => import("@/pages/admin/analytics").then(m => ({ default: m.AdminAnalyticsPage })))
 const AdminFeedbackPage = lazy(() => import("@/pages/admin/feedback").then(m => ({ default: m.AdminFeedbackPage })))
 const AdminActivityPage = lazy(() => import("@/pages/admin/activity").then(m => ({ default: m.AdminActivityPage })))
 
@@ -134,6 +135,7 @@ function AppContent() {
           <Route path="contracts/templates/:id/edit" element={<AdminContractTemplateEditorPage />} />
           <Route path="contracts/signature" element={<AdminContractSignaturePage />} />
           <Route path="sites" element={<AdminSitesManagePage />} />
+          <Route path="analytics" element={<AdminAnalyticsPage />} />
           <Route path="feedback" element={<AdminFeedbackPage />} />
           <Route path="activity" element={<AdminActivityPage />} />
           <Route path="account" element={<AccountSecurityPage />} />

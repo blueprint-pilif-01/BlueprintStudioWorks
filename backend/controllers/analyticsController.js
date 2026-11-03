@@ -1,6 +1,11 @@
 const crypto = require('crypto');
 const { getDatabase } = require('../config/database');
 
+// The agency's own marketing site. It is tracked with the same tracker.js the
+// client sites use, so the admin dashboard can read it through the exact same
+// pipeline instead of a second, parallel implementation.
+const OWN_SITE_SLUG = (process.env.OWN_SITE_SLUG || 'blueprintstudioworks').toLowerCase();
+
 const EVENT_TYPES = new Set([
   'pageview',
   'cta_click',
@@ -335,6 +340,13 @@ async function getAllowedSiteSlugs(clientId, site) {
   return rows.map((row) => row.site_slug).filter(Boolean);
 }
 
+// Admins own every site in the system, so there is no ownership lookup here —
+// the only gate is the `requireAdmin` middleware on the route. With no explicit
+// `?site=`, the admin dashboard opens on the agency's own site.
+function getAdminSiteSlugs(site) {
+  return [site || OWN_SITE_SLUG];
+}
+
 function toNumber(value) {
   return Number(value || 0);
 }
@@ -529,11 +541,17 @@ exports.ingestEvent = async (req, res) => {
   }
 };
 
-exports.getPortalAnalytics = async (req, res) => {
+// Shared by the client portal (`/api/portal/analytics`) and the admin dashboard
+// (`/api/admin/analytics`). Authorization lives entirely in the route middleware:
+// the portal router forces `requireClient`, the admin router `requireAdmin`, so
+// the role read here is already trusted and only decides which slugs to resolve.
+exports.getAnalytics = async (req, res) => {
   try {
     const site = req.query.site ? cleanSlug(req.query.site) : null;
     const periodDays = periodToDays(req.query.period);
-    const siteSlugs = await getAllowedSiteSlugs(req.clientId, site);
+    const siteSlugs = req.user?.role === 'admin'
+      ? getAdminSiteSlugs(site)
+      : await getAllowedSiteSlugs(req.clientId, site);
 
     if (!siteSlugs.length) {
       return res.json(emptyAnalyticsResponse(site, periodDays));
@@ -1036,7 +1054,7 @@ exports.getPortalAnalytics = async (req, res) => {
     const botTraffic = botTrafficResult.rows[0] || {};
 
     res.json({
-      site: site || null,
+      site: site || siteSlugs[0] || null,
       sites: siteSlugs,
       periodDays,
       hasData: summary.pageViews > 0,
@@ -1113,7 +1131,57 @@ exports.getPortalAnalytics = async (req, res) => {
       devices: devicesResult.rows.map((row) => ({ device: row.device, views: Number(row.views || 0) })),
     });
   } catch (err) {
-    console.error('Portal analytics error:', err);
+    console.error('Analytics error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Site picker for the admin dashboard: the agency's own site first, then every
+// slug that has either been assigned to a client or already sent us events.
+exports.getAdminAnalyticsSites = async (req, res) => {
+  try {
+    const db = getDatabase();
+    await ensureAnalyticsSchema();
+
+    const [assignedResult, seenResult] = await Promise.all([
+      db.query(
+        `SELECT DISTINCT ON (site_slug) site_slug, site_label
+         FROM client_sites
+         WHERE site_slug IS NOT NULL AND site_slug <> ''
+         ORDER BY site_slug, id`
+      ),
+      db.query(
+        `SELECT
+          site_slug,
+          COUNT(*) FILTER (WHERE event_type = 'pageview' AND COALESCE(bot_detected, false) = false)::int AS page_views,
+          MAX(created_at) AS latest_event
+        FROM analytics_events
+        GROUP BY site_slug`
+      ),
+    ]);
+
+    const labels = new Map(
+      assignedResult.rows.map((row) => [row.site_slug, row.site_label || null])
+    );
+    const seen = new Map(seenResult.rows.map((row) => [row.site_slug, row]));
+    const slugs = [
+      OWN_SITE_SLUG,
+      ...[...new Set([...labels.keys(), ...seen.keys()])].filter((slug) => slug !== OWN_SITE_SLUG).sort(),
+    ];
+
+    res.json({
+      ownSiteSlug: OWN_SITE_SLUG,
+      sites: slugs.map((slug) => ({
+        slug,
+        label: slug === OWN_SITE_SLUG ? 'Blueprint Studio Works' : labels.get(slug) || null,
+        isOwnSite: slug === OWN_SITE_SLUG,
+        assigned: labels.has(slug),
+        pageViews: Number(seen.get(slug)?.page_views || 0),
+        latestEvent: seen.get(slug)?.latest_event || null,
+      })),
+    });
+  } catch (err) {
+    console.error('Admin analytics sites error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

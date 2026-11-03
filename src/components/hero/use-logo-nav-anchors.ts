@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from "react"
-import { logoNavAnchorsRef, subscribeLogoNavAnchors } from "./logo-nav-anchors"
+import {
+  logoNavAnchorsRef,
+  subscribeLogoNavAnchors,
+} from "./logo-nav-anchor-store"
 
 export function useLogoNavAnchors() {
   return useSyncExternalStore(

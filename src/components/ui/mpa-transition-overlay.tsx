@@ -7,7 +7,6 @@ interface MPATransitionOverlayProps {
 }
 
 export function MPATransitionOverlay({ isVisible, direction, onTransitionEnd }: MPATransitionOverlayProps) {
-  console.log('🎨 MPATransitionOverlay render:', { isVisible, direction })
   const [shouldRender, setShouldRender] = useState(false)
 
   useEffect(() => {
@@ -29,11 +28,8 @@ export function MPATransitionOverlay({ isVisible, direction, onTransitionEnd }: 
   }, [isVisible, onTransitionEnd])
 
   if (!shouldRender) {
-    console.log('🚫 MPATransitionOverlay not rendering (shouldRender=false)')
     return null
   }
-
-  console.log('✅ MPATransitionOverlay rendering with classes:', `transition-overlay ${direction === 'leave' ? 'is-leaving' : 'is-entering'}`)
 
   return (
     <div

@@ -90,6 +90,10 @@ export function isMobileViewport(): boolean {
 }
 
 export function getPerformanceTier(): PerformanceTier {
+  // Phone viewports always use the lightweight scene. Hardware-concurrency and
+  // GPU strings exposed by emulators describe the host machine, not the phone,
+  // and previously promoted mobile PageSpeed runs to the expensive tier.
+  if (isMobileViewport()) return "lite"
   if (isLowEndDevice()) return "lite"
   if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
     return "balanced"
@@ -163,11 +167,11 @@ export function sceneDprFloor(): number {
 export function logoCanvasDpr(highQuality: boolean): number {
   const tier = getPerformanceTier()
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
-  // Lite (phones) used to be clamped too low, which left the logo visibly
-  // pixelated on retina screens. The lite shader variant (no chrome / grain)
-  // keeps this higher cap affordable. See useLogoGradientMaterial.
-  if (tier === "lite") return Math.min(Math.max(dpr, 1.55), highQuality ? 2.65 : 2)
-  if (tier === "balanced") return Math.min(Math.max(dpr, 1.85), highQuality ? 2.75 : 2.25)
+  // The canvas covers the full viewport, so high phone DPR values multiply the
+  // cost of every shader pass. The logo remains crisp at 1.5x without rendering
+  // several million pixels per frame on mobile GPUs.
+  if (tier === "lite") return Math.min(Math.max(dpr, 1), highQuality ? 1.5 : 1.35)
+  if (tier === "balanced") return Math.min(Math.max(dpr, 1.5), highQuality ? 2 : 1.8)
   return Math.min(Math.max(dpr, 2), highQuality ? 2.9 : 2.45)
 }
 
@@ -189,7 +193,11 @@ export function logoCanvasDprProp(highQuality: boolean): number | [number, numbe
   return [1, cap]
 }
 
-/** MSAA is costly on mobile GPUs — keep it only for the full (desktop) tier. */
+/**
+ * MSAA is costly at a full phone pixel ratio. The hero canvas is capped well
+ * below that ratio, so high-DPI phones can use it while lower-DPI/weak devices
+ * retain the cheaper path.
+ */
 export function sceneAntialias(): boolean {
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
   return getPerformanceTier() !== "lite" || dpr >= 2

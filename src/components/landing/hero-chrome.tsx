@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { motion, useReducedMotion } from "framer-motion"
+import { motion, useReducedMotion, useSpring, type MotionValue } from "framer-motion"
 import { useLogoIntro } from "@/components/hero/logo-intro-context"
 import { useLogoLayout } from "@/components/hero/logo-layout-context"
 import { useLogoNavAnchors } from "@/components/hero/use-logo-nav-anchors"
@@ -11,7 +11,10 @@ import {
   useFullscreenMenu,
 } from "@/components/navigation/fullscreen-menu"
 import { NavGlassButton } from "@/components/navigation/nav-glass-button"
-import { usePageTransition } from "@/components/navigation/page-transition-context"
+import {
+  preloadPageTransitionRuntime,
+  usePageTransition,
+} from "@/components/navigation/page-transition-context"
 import {
   isBlueprintTransition,
   useProcessNavigate,
@@ -47,6 +50,86 @@ const BUTTON_SLOT_MOBILE = "max-w-[calc((100vw-1rem-1.5rem)/3)]"
 const DESKTOP_NAV_X_SPREAD = 36
 
 const ease = [0.16, 1, 0.3, 1] as const
+const anchorSpring = { stiffness: 260, damping: 34, mass: 0.45 } as const
+
+function useSmoothCoordinate(
+  value: number,
+  active: boolean,
+  reduceMotion: boolean | null
+) {
+  const smoothValue = useSpring(value, anchorSpring)
+  const initializedRef = useRef(false)
+
+  useEffect(() => {
+    if (!active) {
+      initializedRef.current = false
+      return
+    }
+
+    if (!initializedRef.current || reduceMotion) {
+      smoothValue.jump(value)
+      initializedRef.current = true
+      return
+    }
+
+    smoothValue.set(value)
+  }, [active, reduceMotion, smoothValue, value])
+
+  return smoothValue
+}
+
+function SmoothMobileRow({
+  y,
+  active,
+  children,
+}: {
+  y: number
+  active: boolean
+  children: ReactNode
+}) {
+  const reduceMotion = useReducedMotion()
+  const smoothY = useSmoothCoordinate(y, active, reduceMotion)
+
+  return (
+    <motion.div
+      className={cn(
+        "pointer-events-auto absolute inset-x-0 top-0 mx-auto flex w-full max-w-[32rem] items-stretch justify-center gap-3 px-2 lg:hidden",
+        active ? "" : "invisible"
+      )}
+      style={{ y: smoothY }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+function SmoothDesktopSlot({
+  x,
+  y,
+  active,
+  children,
+}: {
+  x: number
+  y: number
+  active: boolean
+  children: ReactNode
+}) {
+  const reduceMotion = useReducedMotion()
+  const smoothX = useSmoothCoordinate(x, active, reduceMotion)
+  const smoothY = useSmoothCoordinate(y, active, reduceMotion)
+
+  return (
+    <motion.div
+      className={cn(
+        "pointer-events-auto absolute left-0 top-0 hidden lg:block",
+        active ? "" : "invisible"
+      )}
+      style={{ x: smoothX, y: smoothY } as { x: MotionValue<number>; y: MotionValue<number> }}
+    >
+      <div className={cn("-translate-x-1/2", BUTTON_WIDTH_DESKTOP)}>{children}</div>
+    </motion.div>
+  )
+}
 
 function useHeroNavigate() {
   const location = useLocation()
@@ -120,6 +203,9 @@ function HeroFloatingNav({ visible }: { visible: boolean }) {
           if (item.to === "/portfolio") startPortfolioWarmup()
           go(item.to)
         }}
+        onIntent={() => {
+          void preloadPageTransitionRuntime()
+        }}
         className="w-full"
       />
     </FloatingShell>
@@ -134,19 +220,13 @@ function HeroFloatingNav({ visible }: { visible: boolean }) {
       )}
     >
       {/* Phone + tablet — compact equal-width row, never overlaps */}
-      <div
-        className={cn(
-          "pointer-events-auto absolute inset-x-0 mx-auto flex w-full max-w-[32rem] items-stretch justify-center gap-3 px-2 lg:hidden",
-          show ? "" : "invisible"
-        )}
-        style={{ top: rowY }}
-      >
+      <SmoothMobileRow y={rowY} active={show}>
         {NAV_ITEMS.map((item, index) => (
           <div key={item.to} className={cn("min-w-0 flex-1", BUTTON_SLOT_MOBILE)}>
             {renderButton(item, index, "mobile")}
           </div>
         ))}
-      </div>
+      </SmoothMobileRow>
 
       {/* Desktop — anchored to logo geometry */}
       {NAV_ITEMS.map((item, index) => {
@@ -158,21 +238,14 @@ function HeroFloatingNav({ visible }: { visible: boolean }) {
               ? DESKTOP_NAV_X_SPREAD
               : 0
         return (
-          <div
+          <SmoothDesktopSlot
             key={`${item.to}-desktop`}
-            className={cn(
-              "pointer-events-auto absolute hidden lg:block",
-              BUTTON_WIDTH_DESKTOP,
-              show ? "" : "invisible"
-            )}
-            style={{
-              left: point.x + spread,
-              top: point.y,
-              transform: "translate(-50%, 0)",
-            }}
+            x={point.x + spread}
+            y={point.y}
+            active={show}
           >
             {renderButton(item, index, "desktop")}
-          </div>
+          </SmoothDesktopSlot>
         )
       })}
     </nav>
@@ -186,8 +259,11 @@ function HeroMenuButton({ visible }: { visible: boolean }) {
   const menu = useFullscreenMenu()
 
   useEffect(() => {
-    if (visible || menu.open) startPortfolioWarmup()
-  }, [visible, menu.open])
+    if (menu.open) {
+      startPortfolioWarmup()
+      void preloadPageTransitionRuntime()
+    }
+  }, [menu.open])
 
   return (
     <>

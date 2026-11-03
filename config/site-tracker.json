@@ -1,6 +1,42 @@
 {
   "sites": [
     {
+      "name": "MAMAYAH",
+      "slug": "mamayah",
+      "codes": [],
+      "sourceDir": "../MAMAYAH/dist-presentation",
+      "syncEnabled": false,
+      "preserveRouting": true,
+      "injectBase": false,
+      "todos": []
+    },
+    {
+      "name": "lucasvel",
+      "slug": "lucasvel",
+      "codes": [],
+      "sourceDir": "../LucasVel/lucasvel-site/dist-presentation",
+      "preserveRouting": true,
+      "injectBase": false,
+      "todos": []
+    },
+    {
+      "name": "Biserica Vertical",
+      "slug": "biserica-vertical",
+      "codes": [],
+      "sourceDir": "../BisericaVertical/frontend/dist-presentation",
+      "preserveRouting": true,
+      "injectBase": false,
+      "todos": []
+    },
+    {
+      "name": "Whereto",
+      "slug": "whereto",
+      "codes": ["wheretoDemo"],
+      "sourceDir": "../Whereto/apps/web/dist-presentation",
+      "preserveRouting": true,
+      "todos": []
+    },
+    {
       "name": "TermotalTM",
       "slug": "termotaltm",
       "codes": ["MarianBilaucaTermotal"],
@@ -89,7 +125,7 @@
       "name": "AlphaPixels",
       "slug": "alphapixels",
       "codes": ["pixelsalpha"],
-      "sourceDir": "../AlphaPixels/alphapixels-site/dist",
+      "sourceDir": "../AlphaPixels/dist",
       "todos": []
     },
     {

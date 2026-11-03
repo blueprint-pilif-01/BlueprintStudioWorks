@@ -67,6 +67,7 @@ const privacyContent = {
         <ul className="list-disc list-inside space-y-2 text-muted leading-relaxed ml-4">
           <li>Cookie-uri necesare</li>
           <li>Google Analytics</li>
+          <li>Analytics propriu Blueprint (statistici anonime de pagină și eveniment)</li>
           <li>Log-uri de server pentru securitate</li>
         </ul>
       </section>
@@ -156,7 +157,7 @@ const privacyContent = {
 
       <section>
         <h2 className="text-2xl font-bold text-foreground mb-4">11. Cookie-uri</h2>
-        <p className="text-muted leading-relaxed mb-4">Folosim cookie-uri esențiale și Google Analytics pentru statistici anonime. Puteți controla cookie-urile din browser.</p>
+        <p className="text-muted leading-relaxed mb-4">Folosim cookie-uri esențiale, analytics propriu Blueprint și Google Analytics pentru statistici anonime. Puteți controla cookie-urile din banner sau din browser.</p>
       </section>
 
       <section>
@@ -250,6 +251,7 @@ const privacyContent = {
         <ul className="list-disc list-inside space-y-2 text-muted leading-relaxed ml-4">
           <li>Essential cookies</li>
           <li>Google Analytics statistics</li>
+          <li>First-party Blueprint analytics (anonymous page and event stats)</li>
           <li>Server logs for security and debugging</li>
         </ul>
       </section>
@@ -337,7 +339,7 @@ const privacyContent = {
 
       <section>
         <h2 className="text-2xl font-bold text-foreground mb-4">11. Cookies</h2>
-        <p className="text-muted leading-relaxed mb-4">We use essential cookies, performance cookies (Google Analytics), and functional cookies. You can manage cookies via browser settings.</p>
+        <p className="text-muted leading-relaxed mb-4">We use essential cookies, first-party Blueprint analytics, performance cookies (Google Analytics), and functional cookies. You can manage cookies via the consent banner or browser settings.</p>
       </section>
 
       <section>

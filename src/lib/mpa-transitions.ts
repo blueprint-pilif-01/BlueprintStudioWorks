@@ -21,12 +21,10 @@ class MPATransitionManager {
   } = {}
 
   constructor() {
-    console.log('🚀 MPATransitionManager constructor called')
     this.init()
   }
 
   private init() {
-    console.log('🔧 MPATransitionManager init called')
     // Check if animations are disabled
     this.checkAnimationPreference()
     
@@ -50,7 +48,6 @@ class MPATransitionManager {
   }
 
   private createOverlay() {
-    console.log('🎨 Creating transition overlay')
     this.overlay = document.createElement('div')
     this.overlay.className = 'transition-overlay'
     this.overlay.setAttribute('aria-hidden', 'true')
@@ -62,7 +59,6 @@ class MPATransitionManager {
       <div class="transition-overlay__gradient"></div>
     `
     document.body.appendChild(this.overlay)
-    console.log('✅ Transition overlay created and added to DOM')
   }
 
   private bindEvents() {
@@ -211,9 +207,4 @@ export function applyStagger(container: HTMLElement, selector: string, baseDelay
     const delay = index * baseDelay
     ;(element as HTMLElement).style.setProperty('--stagger-delay', `${delay}ms`)
   })
-}
-
-// Initialize immediately
-if (typeof window !== 'undefined') {
-  console.log('🌍 Window object available, initializing MPA transitions')
 }

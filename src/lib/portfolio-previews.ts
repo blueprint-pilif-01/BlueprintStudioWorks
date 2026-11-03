@@ -1,5 +1,13 @@
 /** Bundled client-site previews — public portfolio only, no tracker access. */
 export const PORTFOLIO_SITE_PREVIEWS = {
+  "biserica-vertical": {
+    title: "Biserica Vertical & Tineret UNITED",
+    iframePath: "client-sites/biserica-vertical/index.html",
+  },
+  whereto: {
+    title: "Whereto",
+    iframePath: "client-sites/whereto/index.html",
+  },
   creationhouse: {
     title: "Creation House",
     iframePath: "client-sites/creationhouse/index.html",

@@ -10,7 +10,7 @@ router.use(requireClient);
 
 router.get('/dashboard', clientPortalController.getDashboard);
 router.get('/my-sites', clientPortalController.getMySites);
-router.get('/analytics', analyticsController.getPortalAnalytics);
+router.get('/analytics', analyticsController.getAnalytics);
 router.get('/my-packages', clientPortalController.getMyPackages);
 router.get('/my-contracts', contractsController.getMyContracts);
 router.get('/contracts/:id', contractsController.getContract);

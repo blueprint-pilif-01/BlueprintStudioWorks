@@ -2,6 +2,7 @@ import { access, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/pro
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import process from "node:process"
+import { rebaseSrcsetAssets, rebaseVitePreloadAssets } from "./lib/client-site-asset-paths.mjs"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, "..")
@@ -125,7 +126,9 @@ function isKnownLocalAssetReference(value, existingFiles, existingPrefixes) {
 }
 
 function rewriteDocumentRelativeAssets(content, existingFiles, existingPrefixes) {
-  return content
+  return rebaseSrcsetAssets(content, (assetPath) =>
+    isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)
+  )
     .replace(/(src|href|content)=(["'])(\/(?!\/)[^"']+)\2/gi, (match, attr, quote, assetPath) => {
       if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
       return `${attr}=${quote}${toDocumentRelativeAsset(assetPath)}${quote}`
@@ -137,6 +140,13 @@ function rewriteDocumentRelativeAssets(content, existingFiles, existingPrefixes)
     .replace(/(["'`])(\/(?!\/)[^"'`]+)\1/g, (match, quote, assetPath) => {
       if (!isKnownLocalAssetReference(assetPath, existingFiles, existingPrefixes)) return match
       return `${quote}${toDocumentRelativeAsset(assetPath)}${quote}`
+    })
+    // Template expressions can contain quotes or nested templates. Rebase only
+    // the static head when it points into an existing local asset directory.
+    .replace(/`(\/(?!\/)[^`]*?\$\{)/g, (match, assetPath) => {
+      const prefix = staticPrefixForAsset(assetPath)
+      if (!prefix || !existingPrefixes.has(prefix)) return match
+      return '`' + toDocumentRelativeAsset(assetPath)
     })
 }
 
@@ -159,6 +169,7 @@ async function rewriteLocalAssetReferences(destinationPath) {
   const files = await collectFiles(destinationPath)
   const existingFiles = await collectExistingFiles(destinationPath)
   const existingPrefixes = buildExistingPrefixes(existingFiles)
+  const baseHref = `/client-sites/${encodeURIComponent(path.basename(destinationPath))}/`
   let rewriteCount = 0
 
   for (const filePath of files) {
@@ -166,9 +177,13 @@ async function rewriteLocalAssetReferences(destinationPath) {
     if (!textAssetExtensions.has(extension)) continue
 
     const original = await readFile(filePath, "utf8")
-    const rewritten = extension === ".css"
+    let rewritten = extension === ".css"
       ? rewriteCssRelativeAssets(original, filePath, destinationPath, existingFiles, existingPrefixes)
       : rewriteDocumentRelativeAssets(original, existingFiles, existingPrefixes)
+
+    if (extension === ".js" || extension === ".mjs") {
+      rewritten = rebaseVitePreloadAssets(rewritten, baseHref)
+    }
 
     if (rewritten !== original) {
       await writeFile(filePath, rewritten, "utf8")
@@ -194,7 +209,12 @@ async function normalizeExistingClientSiteAssets(configuredSlugs) {
   }
 }
 
-async function syncSite(site) {
+async function syncSite(site, { normalizeOnly = false } = {}) {
+  if (site.syncEnabled === false) {
+    log(`Sincronizare dezactivată pentru ${site.name}; păstrez copia existentă.`)
+    return
+  }
+
   if (!site.name || !site.slug) {
     warn(`Configuratia pentru site este incompletă: ${JSON.stringify(site)}`)
     return
@@ -205,9 +225,23 @@ async function syncSite(site) {
     return
   }
 
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(site.slug)) {
+    throw new Error(`Invalid client-site slug: ${site.slug}`)
+  }
+
   const sourcePath = path.resolve(rootDir, site.sourceDir)
   const destinationPath = path.join(clientSitesDir, site.slug)
+  if (path.dirname(path.resolve(destinationPath)) !== path.resolve(clientSitesDir)) {
+    throw new Error('Client-site destination must be inside public/client-sites.')
+  }
   const baseHref = `/client-sites/${site.slug}/`
+
+  if (normalizeOnly) {
+    if (site.preserveRouting) return
+    const rewrittenFiles = await rewriteLocalAssetReferences(destinationPath)
+    log(`Asset paths normalizate pentru ${site.name} în ${rewrittenFiles} fișiere; versiunea existentă păstrată.`)
+    return
+  }
 
   log(`Procesez ${site.name}...`)
   log(`  Sursă: ${sourcePath}`)
@@ -247,13 +281,13 @@ async function syncSite(site) {
         .replace(/<script[^>]+data-bsw="site-tracker-bootstrap"[^>]*>[\s\S]*?<\/script>\s*/gi, "")
 
       const injection = [
-        `<base data-bsw="site-tracker-base" href="${baseHref}">`,
+        site.injectBase === false ? '' : `<base data-bsw="site-tracker-base" href="${baseHref}">`,
         `<script data-bsw="site-tracker-bootstrap">
 (function(){
   try {
     var slug = "${site.slug}";
     var siteName = "${site.name}";
-    var targetPath = "/";
+    var targetPath = ${site.preserveRouting ? 'window.location.pathname.replace(/\\/index\\.html$/, "/") + window.location.search + window.location.hash' : '"/"'};
     var originalPushState = history.pushState;
     var originalReplaceState = history.replaceState;
 
@@ -314,7 +348,7 @@ async function syncSite(site) {
   }
 
   try {
-    const rewrittenFiles = await rewriteLocalAssetReferences(destinationPath)
+    const rewrittenFiles = site.preserveRouting ? 0 : await rewriteLocalAssetReferences(destinationPath)
     if (rewrittenFiles > 0) {
       log(`  Asset paths normalizate în ${rewrittenFiles} fișiere`)
     }
@@ -339,7 +373,19 @@ async function main() {
       throw new Error(`Config invalid: ${typeof trackerConfig}`)
     }
 
-    const sites = Array.isArray(trackerConfig?.sites) ? trackerConfig.sites : []
+    const allSites = Array.isArray(trackerConfig?.sites) ? trackerConfig.sites : []
+    const args = process.argv.slice(2)
+    const normalizeOnly = args[0] === '--normalize-only'
+    if (normalizeOnly) args.shift()
+    if (args.length && (args.length !== 2 || args[0] !== '--site')) {
+      throw new Error('Usage: sync-client-sites.mjs [--normalize-only] [--site slug]')
+    }
+    const selectedSlug = args[1]
+    const sites = selectedSlug ? allSites.filter(site => site.slug === selectedSlug) : allSites
+    if (selectedSlug && sites.length === 0) throw new Error(`Unknown client-site: ${selectedSlug}`)
+    if (selectedSlug && !normalizeOnly && sites[0].syncEnabled !== false) {
+      await access(path.resolve(rootDir, sites[0].sourceDir, 'index.html'))
+    }
     
     if (sites.length === 0) {
       warn(`Nu s-au găsit site-uri în configurație`)
@@ -354,14 +400,15 @@ async function main() {
 
     for (const site of sites) {
       try {
-        await syncSite(site)
+        await syncSite(site, { normalizeOnly })
       } catch (error) {
         warn(`Eroare la sincronizarea ${site?.name || 'unknown'}: ${error.message}`)
+        if (selectedSlug || normalizeOnly) throw error
         // Continuă cu următorul site
       }
     }
 
-    await normalizeExistingClientSiteAssets(configuredSlugs)
+    if (!selectedSlug) await normalizeExistingClientSiteAssets(configuredSlugs)
 
     log(`Sincronizare completă!`)
   } catch (error) {

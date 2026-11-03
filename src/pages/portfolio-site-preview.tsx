@@ -81,6 +81,7 @@ export function PortfolioSitePreviewPage() {
         <iframe
           src={iframeSrc}
           title={`${preview.title} live preview`}
+          allow={slug === 'biserica-vertical' ? "accelerometer 'self'; gyroscope 'self'" : undefined}
           className="h-full w-full border-0"
           sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads allow-modals allow-top-navigation-by-user-activation"
         />

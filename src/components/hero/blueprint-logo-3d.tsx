@@ -4,6 +4,7 @@ import { useLogoLayout } from "@/components/hero/logo-layout-context"
 import { getPerformanceTier } from "@/lib/device"
 import { isProcessLikeRoute } from "@/lib/process-like-routes"
 import { cn } from "@/lib/utils"
+import { preloadLogoGeometry } from "./logo-geometry-loader"
 
 const LogoCanvas = lazy(() =>
   import("./logo-3d-canvas").then((m) => ({ default: m.Logo3DCanvas }))
@@ -12,6 +13,10 @@ const LogoCanvas = lazy(() =>
 export function BlueprintLogo3D() {
   const { pathname } = useLocation()
   const { morphT, mode, morphDirection } = useLogoLayout()
+  const tier = getPerformanceTier()
+  const geometryQuality = tier === "lite" ? "lite" : "full"
+  void preloadLogoGeometry(geometryQuality)
+
   const dockedInPill =
     (isProcessLikeRoute(pathname) ||
       morphDirection === "to-hero" ||
@@ -31,7 +36,7 @@ export function BlueprintLogo3D() {
         <LogoCanvas
           active
           highQuality={pathname === "/"}
-          tier={getPerformanceTier()}
+          tier={tier}
         />
       </Suspense>
     </div>

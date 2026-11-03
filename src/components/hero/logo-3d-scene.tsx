@@ -1,27 +1,27 @@
-import { Suspense, useMemo, useRef, useState, type RefObject } from "react"
-import { Center, Text3D } from "@react-three/drei"
+import { lazy, Suspense, useMemo, useRef, type RefObject } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import type { PerformanceTier } from "@/lib/device"
 import { scrollStageRef } from "@/components/landing/scroll-stage"
 import { logoLayoutRef, logoMorphKinematicsRef } from "./logo-layout-context"
-import { buildWord } from "./letter-geometry"
+import { readLogoGeometry } from "./logo-geometry-loader"
+import type { BuiltLetter, BuiltSubtitle } from "./logo-geometry-types"
 import {
   introSnapshotRef,
   useLogoIntro,
   type LogoIntroPhase,
 } from "./logo-intro-context"
 import { useLogoGradientMaterial } from "./use-logo-gradient-material"
-import { LogoSpark } from "./logo-spark"
-import { SparkEnvironment } from "./spark-environment"
 import {
-  logoNavAnchorsRef,
-  notifyLogoNavAnchors,
   projectInnerPoint,
   projectWorldPoint,
   worldBottomCenterOf,
 } from "./logo-nav-anchors"
+import {
+  logoNavAnchorsRef,
+  notifyLogoNavAnchors,
+} from "./logo-nav-anchor-store"
 import {
   estimateDockHeightPx,
   estimateHeaderBarCenterY,
@@ -31,10 +31,18 @@ import {
   screenYToViewportY,
 } from "@/lib/nav-pill-metrics"
 
-const SUB_FONT = "/fonts/helvetiker_bold.typeface.json"
+const LazyLogoSpark = lazy(() =>
+  import("./logo-spark").then((module) => ({ default: module.LogoSpark }))
+)
+const LazySparkEnvironment = lazy(() =>
+  import("./spark-environment").then((module) => ({ default: module.SparkEnvironment }))
+)
 
 /** Extra space below the logo/subtitle before hero nav buttons sit. */
 const HERO_NAV_Y_OFFSET = 22
+const MOBILE_ANCHOR_FPS = 15
+const DESKTOP_ANCHOR_FPS = 30
+const ANCHOR_NOTIFY_THRESHOLD_PX = 1.5
 
 // Framing — fraction of the visible viewport the logo should occupy.
 const B_FILL_H = 0.5 // tall B during the loading build-up
@@ -286,14 +294,15 @@ function FloatingLetter({
   return (
     <group ref={revealRef} position={[x, 0, 0]} scale={0.001} visible={index === 0}>
       <group ref={floatRef}>
-        <mesh ref={meshRef} geometry={geometry} material={material} />
+        <mesh ref={meshRef} geometry={geometry} material={material} dispose={null} />
       </group>
     </group>
   )
 }
 
 type LogoWordContentProps = {
-  letters: ReturnType<typeof buildWord>["letters"]
+  letters: BuiltLetter[]
+  subtitle: BuiltSubtitle
   positions: number[]
   wordCenterX: number
   wordRight: number
@@ -306,6 +315,7 @@ type LogoWordContentProps = {
 
 function LogoWordContent({
   letters,
+  subtitle,
   positions,
   wordCenterX,
   wordRight,
@@ -317,7 +327,6 @@ function LogoWordContent({
 }: LogoWordContentProps) {
   const wordMaterial = useLogoGradientMaterial(lite)
   const logoVisible = phase !== "preload"
-  const [subWidth, setSubWidth] = useState(1.5)
 
   if (!logoVisible) return null
 
@@ -339,40 +348,21 @@ function LogoWordContent({
       })}
 
       {(phase === "reveal" || phase === "complete") && (
-        <Suspense fallback={null}>
-          <group
-            ref={subtitleRef}
-            position={[wordRight - subWidth / 2, subtitleBaseY, 0]}
-            scale={0.001}
-          >
-            <Center
-              onCentered={(props) => {
-                if (Math.abs(props.width - subWidth) > 0.002) setSubWidth(props.width)
-              }}
-            >
-              <Text3D
-                font={SUB_FONT}
-                size={0.155}
-                height={0.032}
-                bevelEnabled
-                bevelThickness={0.006}
-                bevelSize={0.004}
-                bevelSegments={5}
-                curveSegments={16}
-                letterSpacing={0.01}
-              >
-                STUDIO WORKS
-                <meshPhysicalMaterial
-                  color="#2e2a6e"
-                  roughness={0.5}
-                  metalness={0}
-                  clearcoat={0.15}
-                  clearcoatRoughness={0.6}
-                />
-              </Text3D>
-            </Center>
-          </group>
-        </Suspense>
+        <group
+          ref={subtitleRef}
+          position={[wordRight - subtitle.width / 2, subtitleBaseY, 0]}
+          scale={0.001}
+        >
+          <mesh geometry={subtitle.geometry} dispose={null}>
+            <meshPhysicalMaterial
+              color="#2e2a6e"
+              roughness={0.5}
+              metalness={0}
+              clearcoat={0.15}
+              clearcoatRoughness={0.6}
+            />
+          </mesh>
+        </group>
       )}
     </>
   )
@@ -388,12 +378,15 @@ export function Logo3DScene({
   const rootRef = useRef<THREE.Group>(null)
   const innerRef = useRef<THREE.Group>(null)
   const subtitleRef = useRef<THREE.Group>(null)
+  const lastAnchorUpdateRef = useRef(-Infinity)
   const reducedMotion = useReducedMotion()
   const { phase, snapshotRef } = useLogoIntro()
   const showSpark = tier === "full"
   const showEnv = tier !== "lite"
 
-  const { letters, positions } = useMemo(() => buildWord(), [])
+  const geometryQuality = tier === "lite" ? "lite" : "full"
+  const { word, subtitle } = readLogoGeometry(geometryQuality)
+  const { letters, positions } = word
   const { bCenter, bSize, wordCenter, wordSize, wordRight, subtitleBaseY } = useMemo(
     () => computeLayout(letters, positions),
     [letters, positions]
@@ -507,7 +500,13 @@ export function Logo3DScene({
       }
     }
 
-    // Screen anchors for hero nav — track logo float so buttons never overlap.
+    // Screen anchors drive React DOM navigation. Keep them out of the 60fps
+    // render path: the logo float is slow, and 15–30 updates/sec track it
+    // smoothly without forcing a synchronous React render on every WebGL frame.
+    const anchorFps = tier === "lite" ? MOBILE_ANCHOR_FPS : DESKTOP_ANCHOR_FPS
+    if (t - lastAnchorUpdateRef.current < 1 / anchorFps) return
+    lastAnchorUpdateRef.current = t
+
     const wordBottomY = wordCenter.y - wordSize.y / 2
     const { width, height } = state.size
     const cam = state.camera
@@ -547,13 +546,25 @@ export function Logo3DScene({
 
     const rowY = contact.y
 
-    logoNavAnchorsRef.current = {
+    const nextAnchors = {
       process: { x: processBase.x, y: rowY },
       center: { x: centerBase.x, y: rowY },
       contact,
       ready: livePhase !== "loading" && settleT > 0.15 && layoutE < 0.04,
     }
-    notifyLogoNavAnchors()
+    const previousAnchors = logoNavAnchorsRef.current
+    const moved =
+      Math.abs(previousAnchors.process.x - nextAnchors.process.x) >= ANCHOR_NOTIFY_THRESHOLD_PX ||
+      Math.abs(previousAnchors.process.y - nextAnchors.process.y) >= ANCHOR_NOTIFY_THRESHOLD_PX ||
+      Math.abs(previousAnchors.center.x - nextAnchors.center.x) >= ANCHOR_NOTIFY_THRESHOLD_PX ||
+      Math.abs(previousAnchors.center.y - nextAnchors.center.y) >= ANCHOR_NOTIFY_THRESHOLD_PX ||
+      Math.abs(previousAnchors.contact.x - nextAnchors.contact.x) >= ANCHOR_NOTIFY_THRESHOLD_PX ||
+      Math.abs(previousAnchors.contact.y - nextAnchors.contact.y) >= ANCHOR_NOTIFY_THRESHOLD_PX
+
+    if (previousAnchors.ready !== nextAnchors.ready || moved) {
+      logoNavAnchorsRef.current = nextAnchors
+      notifyLogoNavAnchors()
+    }
   })
 
   return (
@@ -562,17 +573,26 @@ export function Logo3DScene({
       <ambientLight intensity={0.65} />
       <directionalLight position={[4, 6, 8]} intensity={0.35} color="#ffffff" />
 
-      {showEnv && <SparkEnvironment highQuality={highQuality} />}
+      {showEnv ? (
+        <Suspense fallback={null}>
+          <LazySparkEnvironment highQuality={highQuality} />
+        </Suspense>
+      ) : null}
 
-      {showSpark && (
-        <LogoSpark reducedMotion={reducedMotion || logoLayoutRef.current.morphT > 0.05} />
-      )}
+      {showSpark ? (
+        <Suspense fallback={null}>
+          <LazyLogoSpark
+            reducedMotion={reducedMotion || logoLayoutRef.current.morphT > 0.05}
+          />
+        </Suspense>
+      ) : null}
 
       <group ref={rootRef}>
         <group ref={innerRef}>
           <Suspense fallback={null}>
             <LogoWordContent
               letters={letters}
+              subtitle={subtitle}
               positions={positions}
               wordCenterX={wordCenter.x}
               wordRight={wordRight}

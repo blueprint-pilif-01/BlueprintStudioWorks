@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef } from "react"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
-import { maxDpr, sceneAntialias, scenePowerPreference } from "@/lib/device"
+import {
+  getPerformanceTier,
+  maxDpr,
+  sceneAntialias,
+  scenePowerPreference,
+} from "@/lib/device"
 import { AdaptiveQuality } from "@/components/three/adaptive-quality"
 
 const STRAND_COUNT = 3
-const TUBULAR_SEGMENTS = 240
-const RADIAL_SEGMENTS = 20
 const TAU = Math.PI * 2
 
 // Weave density: full braid rotations per world-unit of centerline length.
@@ -303,6 +306,9 @@ function BraidWorld({
   const progressRef = useRef(progress)
   const lastGeometryState = useRef({ braidFront: -1, width: -1, height: -1 })
   const invalidate = useThree((state) => state.invalidate)
+  const tier = getPerformanceTier()
+  const tubularSegments = tier === "lite" ? 160 : tier === "balanced" ? 200 : 240
+  const radialSegments = tier === "lite" ? 14 : tier === "balanced" ? 17 : 20
   progressRef.current = progress
 
   const strands = useMemo<StrandResource[]>(
@@ -313,14 +319,14 @@ function BraidWorld({
             new THREE.Vector3(0, -1, 0),
             new THREE.Vector3(0, 1, 0)
           ),
-          TUBULAR_SEGMENTS,
+          tubularSegments,
           0.1,
-          RADIAL_SEGMENTS,
+          radialSegments,
           false
         ),
         material: createStrandMaterial(index),
       })),
-    []
+    [radialSegments, tubularSegments]
   )
 
   useEffect(

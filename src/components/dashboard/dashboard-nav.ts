@@ -11,6 +11,7 @@ import {
   Activity,
   PenLine,
   ShieldCheck,
+  BarChart3,
   type LucideIcon,
 } from "lucide-react"
 
@@ -40,6 +41,7 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Templates", href: "/admin/contracts/templates", icon: FolderOpen },
   { label: "Signature", href: "/admin/contracts/signature", icon: PenLine },
   { label: "Sites", href: "/admin/sites", icon: Globe, section: "Operațional" },
+  { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { label: "Feedback", href: "/admin/feedback", icon: Inbox },
   { label: "Activity", href: "/admin/activity", icon: Activity },
   { label: "Account", href: "/admin/account", icon: ShieldCheck, section: "Cont" },

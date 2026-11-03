@@ -1,0 +1,81 @@
+{
+  "formatVersion": 1,
+  "sourceHash": "a3793eed2ab92794ffbab33bfc09f7ddb8029fa682e6f46a998e3a1d6ae535e2",
+  "generatedAt": "2026-08-22T22:07:01.998Z",
+  "assets": {
+    "rotaryPhone": {
+      "file": "rotary-phone.optimized.glb",
+      "sha256": "a8bfe002e015459e06ac1710943a8377fe14582caa5040171b6a27072f0393f8",
+      "sourceBytes": 4060680,
+      "outputBytes": 334404,
+      "reductionPercent": 91.8,
+      "before": {
+        "primitives": 6,
+        "vertices": 85354,
+        "indices": 501504
+      },
+      "after": {
+        "primitives": 5,
+        "vertices": 40538,
+        "indices": 232704
+      },
+      "removed": {
+        "removedPrimitives": 1,
+        "removedVertices": 44816,
+        "removedIndices": 268800
+      },
+      "normalization": {
+        "fittedScale": 0.29650614794320135,
+        "originalBounds": {
+          "min": [
+            -3.7843899726867676,
+            -0.007600000128150325,
+            -4.030029773712158
+          ],
+          "max": [
+            5.283480167388916,
+            5.026340007781982,
+            2.265939950942993
+          ]
+        }
+      }
+    },
+    "rocket": {
+      "file": "rocket.optimized.glb",
+      "sha256": "3df9e8ce1c7eebbf1d2fdd9ee2f24470a323ed34b820168257d81feeb99cd875",
+      "sourceBytes": 104356,
+      "outputBytes": 25360,
+      "reductionPercent": 75.7,
+      "before": {
+        "primitives": 5,
+        "vertices": 2852,
+        "indices": 3660
+      },
+      "after": {
+        "primitives": 5,
+        "vertices": 2746,
+        "indices": 3660
+      },
+      "removed": {
+        "removedPrimitives": 0,
+        "removedVertices": 0,
+        "removedIndices": 0
+      },
+      "normalization": {
+        "fittedScale": 0.03301206121911369,
+        "originalBounds": {
+          "min": [
+            -19.625099182128906,
+            -1.1848000288009644,
+            -13.729000091552734
+          ],
+          "max": [
+            18.716100692749023,
+            70.25849914550781,
+            13.83080005645752
+          ]
+        }
+      }
+    }
+  }
+}

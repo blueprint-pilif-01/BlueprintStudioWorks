@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "sourceHash": "dfcf7fb10f42ea1953f284a41eb1d323bb52f8408ef2595b5be65895821a4d09",
+  "generatedAt": "2026-08-22T11:04:25.737Z",
+  "assets": {
+    "lite": {
+      "file": "blueprint-logo-lite.bswg.gz",
+      "sha256": "a382d9354a6c1aa75f2941d81d978c873ad23b02cff95d5dae9099e325c08e00",
+      "sourceVertices": 49716,
+      "packedVertices": 36812,
+      "packedIndices": 49716,
+      "rawBytes": 305997,
+      "gzipBytes": 205775
+    },
+    "full": {
+      "file": "blueprint-logo-full.bswg.gz",
+      "sha256": "71e37a63c2e451556f6cf92e93b800f87730cc4b0620ae2272dbc19fa8275714",
+      "sourceVertices": 250716,
+      "packedVertices": 214713,
+      "packedIndices": 250716,
+      "rawBytes": 1562939,
+      "gzipBytes": 929152
+    }
+  }
+}

@@ -1,9 +1,50 @@
 import { useState, useEffect } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Cookie } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/contexts/language-context"
+
+const OWN_SITE_SLUG = "blueprintstudioworks"
+const COOKIE_CONSENT_KEY = "cookie-consent"
+const TRACKER_IGNORE_PATHS = "/admin,/dashboard,/login,/forgot-password,/reset-password,/accept-invite,/site-viewer,/portfolio/preview"
+
+function needsCookieConsent() {
+  if (typeof window === "undefined") return false
+  try {
+    return !window.localStorage.getItem(COOKIE_CONSENT_KEY)
+  } catch {
+    return false
+  }
+}
+
+function isPublicMarketingPath(pathname: string) {
+  if (pathname.startsWith("/portfolio/preview/")) return false
+  if (pathname.startsWith("/admin") || pathname.startsWith("/dashboard")) return false
+  return !["/login", "/forgot-password", "/reset-password", "/accept-invite", "/site-viewer"].includes(pathname)
+}
+
+function loadBlueprintTracker() {
+  if (typeof document === "undefined") return
+  if (document.querySelector("script[data-blueprint-tracker]")) return
+
+  const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:3001").replace(/\/$/, "")
+  const script = document.createElement("script")
+  script.defer = true
+  // Same-origin copy from /public/tracker.js. The API route 404s in production
+  // because Passenger's backend folder does not include that file.
+  script.src = "/tracker.js"
+  script.setAttribute("data-blueprint-tracker", "")
+  script.setAttribute("data-site", OWN_SITE_SLUG)
+  script.setAttribute("data-endpoint", `${apiBase}/api/analytics/event`)
+  script.setAttribute("data-consent", "storage")
+  script.setAttribute("data-consent-key", COOKIE_CONSENT_KEY)
+  script.setAttribute("data-consent-accepted", "accepted")
+  script.setAttribute("data-consent-declined", "declined")
+  script.setAttribute("data-privacy-url", "/privacy")
+  script.setAttribute("data-ignore-paths", TRACKER_IGNORE_PATHS)
+  document.head.appendChild(script)
+}
 
 declare global {
   interface Window {
@@ -12,52 +53,66 @@ declare global {
   }
 }
 
+function initializeGoogleAnalytics() {
+  if (typeof document === "undefined") return
+  if (document.querySelector("script[src*='googletagmanager.com/gtag/js']")) return
+
+  const script1 = document.createElement("script")
+  script1.async = true
+  script1.src = "https://www.googletagmanager.com/gtag/js?id=G-6D0CRGHMND"
+  document.head.appendChild(script1)
+
+  window.dataLayer = window.dataLayer || []
+  window.gtag = function (...args: unknown[]) {
+    window.dataLayer.push(args)
+  }
+  window.gtag("js", new Date())
+  window.gtag("config", "G-6D0CRGHMND", {
+    anonymize_ip: true,
+    cookie_flags: "SameSite=None;Secure",
+  })
+}
+
 export function CookieConsent() {
-  const [showConsent, setShowConsent] = useState(false)
+  // Include the banner in the first React paint. Mounting it from an effect made
+  // the consent copy replace the real hero as Lighthouse's late LCP candidate.
+  const [showConsent, setShowConsent] = useState(needsCookieConsent)
+  const { pathname } = useLocation()
   const { translate } = useLanguage()
+  const publicPath = isPublicMarketingPath(pathname)
 
   useEffect(() => {
-    const consentGiven = localStorage.getItem("cookie-consent")
-    if (!consentGiven) {
-      const timer = setTimeout(() => setShowConsent(true), 2000)
-      return () => clearTimeout(timer)
+    const consentGiven = localStorage.getItem(COOKIE_CONSENT_KEY)
+    if (!publicPath) {
+      setShowConsent(false)
+      return
     }
+    if (!consentGiven) {
+      setShowConsent(true)
+      return
+    }
+    setShowConsent(false)
     if (consentGiven === "accepted") {
       initializeGoogleAnalytics()
+      loadBlueprintTracker()
     }
-  }, [])
-
-  const initializeGoogleAnalytics = () => {
-    const script1 = document.createElement("script")
-    script1.async = true
-    script1.src = "https://www.googletagmanager.com/gtag/js?id=G-6D0CRGHMND"
-    document.head.appendChild(script1)
-
-    window.dataLayer = window.dataLayer || []
-    window.gtag = function (...args: unknown[]) {
-      window.dataLayer.push(args)
-    }
-    window.gtag("js", new Date())
-    window.gtag("config", "G-6D0CRGHMND", {
-      anonymize_ip: true,
-      cookie_flags: "SameSite=None;Secure",
-    })
-  }
+  }, [publicPath])
 
   const handleAccept = () => {
-    localStorage.setItem("cookie-consent", "accepted")
+    localStorage.setItem(COOKIE_CONSENT_KEY, "accepted")
     initializeGoogleAnalytics()
+    if (publicPath) loadBlueprintTracker()
     setShowConsent(false)
   }
 
   const handleDecline = () => {
-    localStorage.setItem("cookie-consent", "declined")
+    localStorage.setItem(COOKIE_CONSENT_KEY, "declined")
     setShowConsent(false)
   }
 
   return (
-    <AnimatePresence>
-      {showConsent ? (
+    <AnimatePresence initial={false}>
+      {showConsent && publicPath ? (
         <motion.div
           role="dialog"
           aria-live="polite"
@@ -65,10 +120,12 @@ export function CookieConsent() {
             ro: "Consimțământ cookie-uri",
             en: "Cookie consent",
           })}
-          initial={{ y: "100%", opacity: 0 }}
+          // Keep the first consent paint static. Animating this large mobile
+          // block into view can make it replace the hero as a late LCP entry.
+          initial={false}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: "100%", opacity: 0 }}
-          transition={{ type: "spring", damping: 28, stiffness: 260 }}
+          exit={{ y: 24, opacity: 0 }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
           className="fixed inset-x-0 bottom-0 z-[9999]"
         >
           <div className="relative w-full overflow-hidden border-t border-[#0f1730]/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(238,244,252,0.96)_100%)] shadow-[0_-28px_90px_rgba(15,23,48,0.14)]">
@@ -101,10 +158,22 @@ export function CookieConsent() {
               </div>
 
               <div className="min-w-0 flex-1 sm:px-2">
-                <p className="max-w-[52ch] font-accent text-[clamp(0.84rem,1.1vw,0.96rem)] leading-[1.65] text-[#4b5567]">
+                <p className="max-w-[52ch] font-body text-[0.78rem] leading-[1.5] text-[#4b5567] sm:hidden">
                   {translate({
-                    ro: "Folosim Google Analytics pentru a înțelege cum vizitatorii folosesc site-ul. Datele sunt anonimizate și ne ajută să îmbunătățim experiența.",
-                    en: "We use Google Analytics to understand how visitors use the site. Data is anonymized and helps us improve the experience.",
+                    ro: "Folosim analytics anonimizat ca să îmbunătățim site-ul.",
+                    en: "We use anonymized analytics to improve this site.",
+                  })}{" "}
+                  <Link
+                    to="/privacy"
+                    className="font-medium text-[#2c5ab4] underline decoration-[#2c5ab4]/30 underline-offset-[0.2em] transition-colors hover:text-[#07101f] hover:decoration-[#07101f]/30"
+                  >
+                    {translate({ ro: "Politica de confidențialitate", en: "Privacy policy" })}
+                  </Link>
+                </p>
+                <p className="hidden max-w-[52ch] font-accent text-[clamp(0.84rem,1.1vw,0.96rem)] leading-[1.65] text-[#4b5567] sm:block">
+                  {translate({
+                    ro: "Folosim analytics propriu și Google Analytics pentru a înțelege cum vizitatorii folosesc site-ul. Datele sunt anonimizate și ne ajută să îmbunătățim experiența.",
+                    en: "We use first-party analytics and Google Analytics to understand how visitors use the site. Data is anonymized and helps us improve the experience.",
                   })}{" "}
                   <Link
                     to="/privacy"
@@ -115,7 +184,7 @@ export function CookieConsent() {
                 </p>
               </div>
 
-              <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+              <div className="flex w-full shrink-0 flex-row gap-2.5 sm:w-auto sm:items-center">
                 <button
                   type="button"
                   onClick={handleAccept}

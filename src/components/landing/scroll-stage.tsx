@@ -1,8 +1,4 @@
 import { useEffect, type ReactNode, type MutableRefObject } from "react"
-import { gsap } from "gsap"
-import { ScrollTrigger } from "gsap/ScrollTrigger"
-
-gsap.registerPlugin(ScrollTrigger)
 
 /**
  * Single source of truth for whole-page scroll progress (0 at the top, 1 when
@@ -30,22 +26,26 @@ export function onScrollProgress(fn: Listener) {
 
 export function ScrollStageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
-    const trigger = ScrollTrigger.create({
-      trigger: document.documentElement,
-      start: "top top",
-      end: "bottom bottom",
-      onUpdate: (self) => {
-        scrollStageRef.current.progress = self.progress
-        listeners.forEach((fn) => fn(self.progress))
-      },
-    })
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll))
+      scrollStageRef.current.progress = progress
+      listeners.forEach((fn) => fn(progress))
+    }
+    const requestUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
 
-    // Layout settles after fonts / the 3D canvas mount.
-    const refresh = window.setTimeout(() => ScrollTrigger.refresh(), 200)
+    update()
+    window.addEventListener("scroll", requestUpdate, { passive: true })
+    window.addEventListener("resize", requestUpdate, { passive: true })
 
     return () => {
-      window.clearTimeout(refresh)
-      trigger.kill()
+      window.removeEventListener("scroll", requestUpdate)
+      window.removeEventListener("resize", requestUpdate)
+      if (frame) window.cancelAnimationFrame(frame)
     }
   }, [])
 

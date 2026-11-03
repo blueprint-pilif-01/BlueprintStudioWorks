@@ -1,7 +1,5 @@
 function parseCorsOrigins() {
   const productionOrigins = [
-    'https://blueprintstudioworks.ro',
-    'https://www.blueprintstudioworks.ro',
     'https://blueprint-studio-works.ro',
     'https://www.blueprint-studio-works.ro',
   ];

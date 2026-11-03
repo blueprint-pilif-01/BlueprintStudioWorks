@@ -9,17 +9,24 @@ import type { ProcessStageVisual as ProcessStageVisualName } from "./process-sto
 
 type Vec3 = [number, number, number]
 
-const ROCKET_MODEL_URL = "/models/rocket.glb"
-
-/** Fits a cloned GLB scene into a target size and recenters it on the origin. */
-function fitModel(model: THREE.Object3D, target: number, padding = 1.06) {
-  const bounds = new THREE.Box3().setFromObject(model)
-  const size = bounds.getSize(new THREE.Vector3())
-  const center = bounds.getCenter(new THREE.Vector3())
-  const scale = target / (Math.max(size.x, size.y, size.z) * padding)
-  model.scale.setScalar(scale)
-  model.position.copy(center).multiplyScalar(-scale)
-}
+const ROCKET_MODEL_URL = "/models/rocket.optimized.glb"
+const COMPASS_TICKS = Array.from({ length: 36 }, (_, index) => ({
+  angle: (index / 36) * Math.PI * 2,
+  major: index % 3 === 0,
+}))
+const COMPASS_ROSE_POINTS = Array.from({ length: 8 }, (_, index) => ({
+  angle: (index / 8) * Math.PI * 2,
+  major: index % 2 === 0,
+  north: index === 0,
+}))
+const BUILD_KEY_ROWS = [
+  { z: 0.43, count: 10, offset: 0 },
+  { z: 0.27, count: 10, offset: 0.035 },
+  { z: 0.11, count: 9, offset: 0 },
+  { z: -0.05, count: 8, offset: 0.055 },
+]
+const BUILD_CODE_LINES = [0.66, 0.48, 0.76, 0.38, 0.6, 0.44]
+const REFINEMENT_ROWS = [0.25, -0.03, -0.31]
 
 type StageMaterials = {
   cyan: THREE.MeshStandardMaterial
@@ -194,17 +201,6 @@ function CompassInstrument({
   const tiltRef = useRef<THREE.Group>(null)
   const needleRef = useRef<THREE.Group>(null)
 
-  const ticks = Array.from({ length: 36 }, (_, index) => ({
-    angle: (index / 36) * Math.PI * 2,
-    major: index % 3 === 0,
-  }))
-  // Index 0 = North (top). Even indices are the long N/E/S/W points.
-  const rosePoints = Array.from({ length: 8 }, (_, index) => ({
-    angle: (index / 8) * Math.PI * 2,
-    major: index % 2 === 0,
-    north: index === 0,
-  }))
-
   useFrame((state) => {
     if (reducedMotion) return
     const time = state.clock.elapsedTime
@@ -238,7 +234,7 @@ function CompassInstrument({
       </mesh>
 
       {/* Degree ticks around the rim. */}
-      {ticks.map(({ angle, major }, index) => (
+      {COMPASS_TICKS.map(({ angle, major }, index) => (
         <mesh
           key={index}
           position={[Math.sin(angle) * 0.8, Math.cos(angle) * 0.8, 0.07]}
@@ -250,7 +246,7 @@ function CompassInstrument({
       ))}
 
       {/* Eight-point compass rose, north picked out in the accent red. */}
-      {rosePoints.map(({ angle, major, north }, index) => {
+      {COMPASS_ROSE_POINTS.map(({ angle, major, north }, index) => {
         const length = major ? 0.74 : 0.42
         const baseR = major ? 0.12 : 0.08
         const centerR = length / 2 - 0.02
@@ -296,14 +292,6 @@ function BuildInstrument({
   reducedMotion: boolean
 }) {
   const screenRef = useRef<THREE.Group>(null)
-  const keyRows = [
-    { z: 0.43, count: 10, offset: 0 },
-    { z: 0.27, count: 10, offset: 0.035 },
-    { z: 0.11, count: 9, offset: 0 },
-    { z: -0.05, count: 8, offset: 0.055 },
-  ]
-  const codeLines = [0.66, 0.48, 0.76, 0.38, 0.6, 0.44]
-
   useFrame((state) => {
     const screen = screenRef.current
     if (!screen || reducedMotion) return
@@ -337,7 +325,7 @@ function BuildInstrument({
           </group>
         ))}
 
-        {codeLines.map((width, index) => (
+        {BUILD_CODE_LINES.map((width, index) => (
           <group key={index} position={[-0.04, 0.91 - index * 0.13, 0.114]}>
             <mesh position={[-0.35, 0, 0]} material={index % 3 === 0 ? materials.pink : materials.cyan}>
               <boxGeometry args={[0.12, 0.026, 0.012]} />
@@ -369,7 +357,7 @@ function BuildInstrument({
         <cylinderGeometry args={[0.028, 0.028, 1.28, 24]} />
       </mesh>
 
-      {keyRows.map((row, rowIndex) =>
+      {BUILD_KEY_ROWS.map((row, rowIndex) =>
         Array.from({ length: row.count }, (_, index) => {
           const x = (index - (row.count - 1) / 2) * 0.16 + row.offset
           const special = rowIndex === 0 && (index === 0 || index === row.count - 1)
@@ -419,8 +407,6 @@ function RefinementInstrument({
   reducedMotion: boolean
 }) {
   const lensRef = useRef<THREE.Group>(null)
-  const rows = [0.25, -0.03, -0.31]
-
   useFrame((state) => {
     const lens = lensRef.current
     if (!lens || reducedMotion) return
@@ -444,7 +430,7 @@ function RefinementInstrument({
         <boxGeometry args={[0.56, 0.016, 0.014]} />
       </mesh>
 
-      {rows.map((y, index) => (
+      {REFINEMENT_ROWS.map((y, index) => (
         <group key={y} position={[-0.16, y, 0.09]}>
           <DetailBox args={[0.13, 0.13, 0.02]} radius={0.025} material={materials.green} position={[-0.3, 0, 0]} />
           <mesh position={[-0.315, -0.004, 0.018]} rotation={[0, 0, -0.66]} material={materials.pearl}>
@@ -527,7 +513,6 @@ function RocketModel({
           object.material = materials.graphite
       }
     })
-    fitModel(clone, 2.5)
     return clone
   }, [materials, scene])
 
@@ -546,7 +531,7 @@ function RocketModel({
       {/* Inner scale keeps the whole rocket — nose and built-in exhaust plume —
           inside the canvas without clipping at the top. */}
       <group ref={liftRef} scale={0.78}>
-        <primitive object={model} />
+        <primitive object={model} dispose={null} />
       </group>
     </group>
   )

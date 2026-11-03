@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { useLocation } from "react-router-dom"
 import { useLanguage } from "@/contexts/language-context"
 
-const SITE_ORIGIN = "https://blueprintstudioworks.ro"
+const SITE_ORIGIN = "https://blueprint-studio-works.ro"
 const SITE_NAME = "Blueprint Studio Works"
 
 type RouteMeta = {

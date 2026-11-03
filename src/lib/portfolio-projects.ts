@@ -144,11 +144,12 @@ export const PORTFOLIO_PROJECTS: Record<PortfolioCategoryId, PortfolioProject[]>
     {
       id: "biserica-vertical",
       name: "Biserica Vertical",
-      description: "Church platform — bold black and yellow identity with events, media, and community sections.",
+      description: "Church and youth community — an animated video gallery, playful shaders, events, and community pages.",
       screenshot: "/complexsite5.webp",
       logo: "/vertical.png",
       brandColor: "#000000",
       url: "https://biserica-vertical.ro",
+      previewSlug: "biserica-vertical",
     },
   ],
   webapps: [

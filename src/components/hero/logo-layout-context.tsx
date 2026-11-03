@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react"
 import { useLocation } from "react-router-dom"
-import { gsap } from "gsap"
 import { isLogoRoute } from "@/lib/logo-routes"
 import {
   isLightDockedRoute,
@@ -91,7 +90,11 @@ const PORTFOLIO_STATE: LogoLayoutSnapshot = {
   morphDirection: "idle",
 }
 
-let logoColorTween: gsap.core.Tween | null = null
+let logoColorTween: { kill: () => void } | null = null
+
+function power2InOut(t: number) {
+  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+}
 
 function tweenLogoColorMix(
   from: Pick<LogoLayoutSnapshot, "whiteMix" | "blackMix">,
@@ -99,18 +102,35 @@ function tweenLogoColorMix(
   onComplete: () => void
 ) {
   logoColorTween?.kill()
-  const anim = { whiteMix: from.whiteMix, blackMix: from.blackMix }
-  logoColorTween = gsap.to(anim, {
-    whiteMix: to.whiteMix,
-    blackMix: to.blackMix,
-    duration: 0.9,
-    ease: "power2.inOut",
-    onUpdate: () => patchLogoLayoutAnim({ whiteMix: anim.whiteMix, blackMix: anim.blackMix }),
-    onComplete: () => {
-      logoColorTween = null
-      onComplete()
+  const startedAt = performance.now()
+  let frame = 0
+  let killed = false
+
+  const tick = (now: number) => {
+    if (killed) return
+    const progress = Math.min(1, (now - startedAt) / 900)
+    const eased = power2InOut(progress)
+    patchLogoLayoutAnim({
+      whiteMix: from.whiteMix + (to.whiteMix - from.whiteMix) * eased,
+      blackMix: from.blackMix + (to.blackMix - from.blackMix) * eased,
+    })
+
+    if (progress < 1) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
+
+    logoColorTween = null
+    onComplete()
+  }
+
+  frame = requestAnimationFrame(tick)
+  logoColorTween = {
+    kill: () => {
+      killed = true
+      cancelAnimationFrame(frame)
     },
-  })
+  }
 }
 
 function layoutForPath(pathname: string): LogoLayoutSnapshot | null {

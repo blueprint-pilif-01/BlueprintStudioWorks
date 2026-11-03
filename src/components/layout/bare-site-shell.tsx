@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { useLocation } from "react-router-dom"
 import { LogoIntroProvider } from "@/components/hero/logo-intro-context"
 import {
@@ -21,7 +21,23 @@ const BlueprintLogo3D = lazy(() =>
 
 function PersistentLogo() {
   const { pathname } = useLocation()
-  if (!isLogoRoute(pathname)) return null
+  const [canMountCanvas, setCanMountCanvas] = useState(false)
+
+  useEffect(() => {
+    // Give the HTML UI one real paint before Three.js starts parsing and
+    // allocating WebGL resources. Two frames are imperceptible in the intro,
+    // whose ready gate still waits for the scene itself.
+    let secondFrame = 0
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => setCanMountCanvas(true))
+    })
+    return () => {
+      window.cancelAnimationFrame(firstFrame)
+      if (secondFrame) window.cancelAnimationFrame(secondFrame)
+    }
+  }, [])
+
+  if (!isLogoRoute(pathname) || !canMountCanvas) return null
 
   return (
     <Suspense fallback={null}>
@@ -72,16 +88,20 @@ function HomeLayers() {
 
 /** Global shell — persistent 3D logo + blueprint transition layer on all public routes. */
 export function SiteLogoShell({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation()
+  const clientPreview = pathname.startsWith("/portfolio/preview/")
   return (
     <LogoIntroProvider>
       <LogoLayoutProvider>
         <PageTransitionProvider>
+          {!clientPreview && <>
           <CustomCursor />
           <PersistentLogo />
           <BlueprintBackground />
           <LogoNavBar />
           <ProcessNavPill />
           <HomeLayers />
+          </>}
           {children}
         </PageTransitionProvider>
       </LogoLayoutProvider>

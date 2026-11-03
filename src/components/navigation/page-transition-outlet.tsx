@@ -1,8 +1,17 @@
 import { Outlet, useLocation } from "react-router-dom"
 import { useLayoutEffect, useRef } from "react"
 import { pageTransitionRef } from "./page-transition-context"
-import { whiteFadeEnterPrepare } from "./page-transition-motion"
 import { isBlueprintTransition } from "@/hooks/use-process-navigate"
+
+function prepareWhiteFadeTarget() {
+  const element = document.querySelector<HTMLElement>("[data-page-transition-root]")
+  if (!element) return
+  element.style.opacity = "0"
+  element.style.position = "relative"
+  element.style.width = "100%"
+  element.style.left = "auto"
+  element.style.top = "auto"
+}
 
 export function PageTransitionOutlet() {
   const location = useLocation()
@@ -22,7 +31,7 @@ export function PageTransitionOutlet() {
     if (!pageTransitionRef.current.active) return
     if (blueprint) return
 
-    whiteFadeEnterPrepare()
+    prepareWhiteFadeTarget()
   }, [location.pathname])
 
   return (

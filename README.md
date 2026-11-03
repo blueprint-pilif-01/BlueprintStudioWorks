@@ -214,7 +214,7 @@ This project is proprietary to Blueprint Studio Works.
 
 ## 🆘 Support
 
-For support, email contact@blueprintstudioworks.ro.
+For support, email blueprintstudioworks@gmail.com.
 
 ---
 

@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   ChevronRight,
+  BarChart3,
   DollarSign,
   FileSignature,
   FolderOpen,
@@ -47,7 +48,8 @@ type QuickLink = {
 const quickLinks: QuickLink[] = [
   { label: "Clients", desc: "Invite, view, assign", href: "/admin/clients", icon: Users, priority: true },
   { label: "Sites", desc: "Attach live URLs and previews", href: "/admin/sites", icon: Globe, priority: true },
-  { label: "Feedback", desc: "Client notes and replies", href: "/admin/feedback", icon: Inbox, priority: true },
+  { label: "Analytics", desc: "Your site and client traffic", href: "/admin/analytics", icon: BarChart3, priority: true },
+  { label: "Feedback", desc: "Client notes and replies", href: "/admin/feedback", icon: Inbox },
   { label: "Packages", desc: "Pricing and features", href: "/admin/packages", icon: Package },
   { label: "Contracts", desc: "Generated and signed files", href: "/admin/contracts", icon: FileSignature },
   { label: "Templates", desc: "Contract templates", href: "/admin/contracts/templates", icon: FolderOpen },
