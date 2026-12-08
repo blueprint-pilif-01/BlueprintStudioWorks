@@ -42,7 +42,7 @@ try {
   process.exit(1);
 }
 
-let authRoutes, clientsRoutes, portalRoutes, packagesRoutes, contractsRoutes, publicRoutes, analyticsRoutes, adminAnalyticsRoutes;
+let authRoutes, clientsRoutes, portalRoutes, packagesRoutes, contractsRoutes, publicRoutes, analyticsRoutes, adminAnalyticsRoutes, monitorRoutes;
 try {
   authRoutes = require('./routes/auth');
   clientsRoutes = require('./routes/clients');
@@ -52,6 +52,7 @@ try {
   publicRoutes = require('./routes/public');
   analyticsRoutes = require('./routes/analytics');
   adminAnalyticsRoutes = require('./routes/admin-analytics');
+  monitorRoutes = require('./routes/monitor');
   log('All route modules loaded');
 } catch (e) {
   log(`FATAL: Cannot load routes: ${e.stack || e.message}`);
@@ -115,6 +116,9 @@ app.use('/api/clients', clientsRoutes);
 // `/api/analytics` ingest mount above, which is wide-open CORS by design —
 // this one sits behind the normal origin allowlist and an admin JWT.
 app.use('/api/admin/analytics', adminAnalyticsRoutes);
+// Monitoring hub (page "Monitorizare"): the client sites' health and incidents.
+// Admin JWT only. The five-minute round itself is scripts/monitor-poll.js (cron).
+app.use('/api/admin/monitor', monitorRoutes);
 app.use('/api/portal', portalRoutes);
 app.use('/api/packages', packagesRoutes);
 app.use('/api/contracts', contractsRoutes);

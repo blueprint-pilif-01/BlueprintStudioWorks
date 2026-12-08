@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useReducedMotion } from "framer-motion"
 import { useLocation } from "react-router-dom"
@@ -77,7 +77,9 @@ export function CustomCursor() {
   const visible = useRef(false)
   const raf = useRef(0)
 
-  const enabled = !isRouteDisabled(pathname) && !reducedMotion && canUseCustomCursor()
+  const [pointerAvailable, setPointerAvailable] = useState(false)
+  useEffect(() => setPointerAvailable(canUseCustomCursor()), [])
+  const enabled = !isRouteDisabled(pathname) && !reducedMotion && pointerAvailable
 
   useEffect(() => {
     if (!enabled) {

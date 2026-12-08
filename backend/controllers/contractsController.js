@@ -1,5 +1,7 @@
 const crypto = require('crypto');
-const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+const { readFile } = require('node:fs/promises');
+const fontkit = require('@pdf-lib/fontkit');
+const { PDFDocument, rgb } = require('pdf-lib');
 const { getDatabase } = require('../config/database');
 const { pool } = require('../config/database');
 const { logActivity } = require('../lib/activity');
@@ -71,10 +73,13 @@ async function generateContractPdf({
   signedAt,
 }) {
   const pdfDoc = await PDFDocument.create();
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
-  const fontBoldItalic = await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique);
+  pdfDoc.registerFontkit(fontkit);
+  const [font, fontBold, fontItalic, fontBoldItalic] = await Promise.all(
+    ['DejaVuSans', 'DejaVuSans-Bold', 'DejaVuSans-Oblique', 'DejaVuSans-BoldOblique'].map(async (name) => {
+      const bytes = await readFile(require.resolve(`dejavu-fonts-ttf/ttf/${name}.ttf`));
+      return pdfDoc.embedFont(bytes, { subset: true });
+    })
+  );
   let page = pdfDoc.addPage([595, 842]);
   const margin = 50;
   const lineHeight = 14;
@@ -310,11 +315,12 @@ exports.listContracts = async (req, res) => {
     const { clientId } = req.query;
     const db = getDatabase();
     let sql = `
-      SELECT ci.id, ci.contract_number, ci.code, ci.created_at, ci.is_disabled,
+      SELECT ci.id, ci.contract_number, ci.code, ci.created_at, ci.is_disabled, ci.client_id,
              ct.title as template_title,
              c.name as client_name, c.email as client_email,
              p.name_ro as package_name_ro,
-             (SELECT cs.status FROM contract_submissions cs WHERE cs.invite_id = ci.id ORDER BY cs.id DESC LIMIT 1) as last_status
+             (SELECT cs.status FROM contract_submissions cs WHERE cs.invite_id = ci.id ORDER BY cs.id DESC LIMIT 1) as last_status,
+             (SELECT cs.signed_at FROM contract_submissions cs WHERE cs.invite_id = ci.id AND cs.status = 'SIGNED' ORDER BY cs.id DESC LIMIT 1) as signed_at
       FROM contract_invites ci
       JOIN contract_templates ct ON ct.id = ci.template_id
       LEFT JOIN clients c ON c.id = ci.client_id
@@ -662,6 +668,42 @@ exports.getAdminContractPdf = async (req, res) => {
     res.send(Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes));
   } catch (err) {
     console.error('Admin get PDF error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+/**
+ * POST /api/contracts/:id/cancel - Admin: withdraw a contract nobody signed yet.
+ * The package that was waiting for this signature is marked as cancelled too.
+ */
+exports.cancelContract = async (req, res) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid contract' });
+    const db = getDatabase();
+    const invite = await db.prepare(
+      `SELECT id, client_id, client_package_id, contract_number, is_disabled FROM contract_invites WHERE id = $1`
+    ).get(id);
+    if (!invite) return res.status(404).json({ error: 'Contract not found' });
+    const signed = await db.prepare(
+      `SELECT id FROM contract_submissions WHERE invite_id = $1 AND status = 'SIGNED' LIMIT 1`
+    ).get(id);
+    if (signed) return res.status(400).json({ error: 'Contract already signed' });
+
+    if (!invite.is_disabled) {
+      await db.prepare(`UPDATE contract_invites SET is_disabled = TRUE WHERE id = $1`).run(id);
+      if (invite.client_package_id) {
+        await db.prepare(
+          `UPDATE client_packages SET status = 'cancelled' WHERE id = $1 AND status = 'pending_signature'`
+        ).run(invite.client_package_id);
+      }
+      await logActivity('contract_cancelled', invite.client_id, req.userId, `Contract ${invite.contract_number || id} cancelled`, {
+        contract_id: id,
+      });
+    }
+    res.json({ message: 'Contract cancelled' });
+  } catch (err) {
+    console.error('Cancel contract error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

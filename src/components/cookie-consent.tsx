@@ -9,15 +9,6 @@ const OWN_SITE_SLUG = "blueprintstudioworks"
 const COOKIE_CONSENT_KEY = "cookie-consent"
 const TRACKER_IGNORE_PATHS = "/admin,/dashboard,/login,/forgot-password,/reset-password,/accept-invite,/site-viewer,/portfolio/preview"
 
-function needsCookieConsent() {
-  if (typeof window === "undefined") return false
-  try {
-    return !window.localStorage.getItem(COOKIE_CONSENT_KEY)
-  } catch {
-    return false
-  }
-}
-
 function isPublicMarketingPath(pathname: string) {
   if (pathname.startsWith("/portfolio/preview/")) return false
   if (pathname.startsWith("/admin") || pathname.startsWith("/dashboard")) return false
@@ -76,7 +67,7 @@ function initializeGoogleAnalytics() {
 export function CookieConsent() {
   // Include the banner in the first React paint. Mounting it from an effect made
   // the consent copy replace the real hero as Lighthouse's late LCP candidate.
-  const [showConsent, setShowConsent] = useState(needsCookieConsent)
+  const [showConsent, setShowConsent] = useState(true)
   const { pathname } = useLocation()
   const { translate } = useLanguage()
   const publicPath = isPublicMarketingPath(pathname)

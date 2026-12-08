@@ -1,235 +1,240 @@
-import { useEffect, useMemo, useState, type ComponentType } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link } from "react-router-dom"
+import { FilePlus2, UserPlus } from "lucide-react"
+import { api } from "@/lib/api"
+import { activitySentence, type ActivityEntry } from "@/components/dashboard/activity-text"
+import { clientLabel, fmtAgo, fmtDateShort, fmtMoney, fmtUntil } from "@/components/dashboard/format"
 import {
-  Activity,
-  AlertCircle,
-  ArrowRight,
-  ChevronRight,
-  BarChart3,
-  DollarSign,
-  FileSignature,
-  FolderOpen,
-  Globe,
-  Inbox,
-  Package,
-  Users,
-} from "lucide-react";
-import { StatCard } from "@/components/dashboard/stat-card";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import { dashLinkCard, dashPage, dashPanel } from "@/components/dashboard/dashboard-ui";
-import { api } from "@/lib/api";
-import { formatCurrency } from "@/lib/utils";
+  Empty,
+  LinkButton,
+  Loaded,
+  LoadError,
+  Mono,
+  Page,
+  Sheet,
+  SkeletonRows,
+  StageLine,
+  Status,
+  TitleBlock,
+  type Tone,
+} from "@/components/dashboard/kit"
+import { siteHasProblem, usePulse } from "@/components/dashboard/pulse"
+import { useLoad } from "@/components/dashboard/use-load"
 
 type Stats = {
-  clientsCount: number;
-  pendingContracts: number;
-  activePackages: number;
-  totalRevenue: number;
-};
-
-type ActivityItem = {
-  id: number;
-  action: string;
-  description: string;
-  client_email?: string;
-  client_name?: string;
-  created_at: string;
-};
-
-type QuickLink = {
-  label: string;
-  desc: string;
-  href: string;
-  icon: ComponentType<{ className?: string }>;
-  priority?: boolean;
-};
-
-const quickLinks: QuickLink[] = [
-  { label: "Clients", desc: "Invite, view, assign", href: "/admin/clients", icon: Users, priority: true },
-  { label: "Sites", desc: "Attach live URLs and previews", href: "/admin/sites", icon: Globe, priority: true },
-  { label: "Analytics", desc: "Your site and client traffic", href: "/admin/analytics", icon: BarChart3, priority: true },
-  { label: "Feedback", desc: "Client notes and replies", href: "/admin/feedback", icon: Inbox },
-  { label: "Packages", desc: "Pricing and features", href: "/admin/packages", icon: Package },
-  { label: "Contracts", desc: "Generated and signed files", href: "/admin/contracts", icon: FileSignature },
-  { label: "Templates", desc: "Contract templates", href: "/admin/contracts/templates", icon: FolderOpen },
-];
-
-const actionLabels: Record<string, string> = {
-  contract_signed: "Contract signed",
-  contract_generated: "Contract generated",
-  feedback_sent: "Feedback sent",
-  feedback_replied: "Admin replied",
-  package_assigned: "Package assigned",
-  milestone_created: "Milestone added",
-  milestone_updated: "Milestone updated",
-  client_invite_accepted: "Client joined",
-};
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("ro-RO", { month: "short", day: "numeric" });
+  clientsCount: number
+  pendingContracts: number
+  activePackages: number
+  totalRevenue: number
 }
 
-function LoadingState() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-6" aria-busy="true">
-      <div className="h-32 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div key={item} className="h-32 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-        ))}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="h-72 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-        <div className="h-72 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-      </div>
-    </div>
-  );
+type Todo = {
+  key: string
+  tone: Tone
+  kind: string
+  title: string
+  meta: string
+  action: string
+  to: string
 }
 
 export function AdminOverviewPage() {
-  const prefersReducedMotion = useReducedMotion();
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const pulse = usePulse()
+  const stats = useLoad(() => api<Stats>("/api/clients/stats"))
+  const activity = useLoad(() => api<{ activity: ActivityEntry[] }>("/api/clients/activity").then((result) => result.activity.slice(0, 7)))
 
-  useEffect(() => {
-    Promise.all([
-      api<Stats>("/api/clients/stats").then(setStats).catch(console.error),
-      api<{ activity: ActivityItem[] }>("/api/clients/activity")
-        .then((r) => setActivity((r.activity || []).slice(0, 6)))
-        .catch(console.error),
-    ]).finally(() => setLoading(false));
-  }, []);
+  const today = pulse.today
+  const todos: Todo[] = []
 
-  const needsAttention = useMemo(() => {
-    const pending = stats?.pendingContracts ?? 0;
-    if (pending > 0) {
-      return {
-        href: "/admin/contracts",
-        title: `${pending} pending contract${pending > 1 ? "s" : ""}`,
-        body: "Review generated contracts and keep signatures moving.",
-      };
-    }
-    return {
-      href: "/admin/clients",
-      title: "Client operations are clear",
-      body: "Use this screen as the starting point for daily portal work.",
-    };
-  }, [stats]);
+  for (const site of (pulse.monitorSites || []).filter(siteHasProblem)) {
+    const reason = site.failingChecks[0]?.detail || site.failingChecks[0]?.label || site.lastError
+    todos.push({
+      key: `site-${site.id}`,
+      tone: "bad",
+      kind: "Site",
+      title: site.state === "down" ? `${site.name} nu răspunde` : `${site.name} are o problemă`,
+      meta: [reason, site.lastCheckAt ? `verificat ${fmtAgo(site.lastCheckAt)}` : null].filter(Boolean).join(" · "),
+      action: "Vezi verificările",
+      to: "/admin/monitoring",
+    })
+  }
+  for (const message of today?.newMessages || []) {
+    todos.push({
+      key: `mesaj-${message.id}`,
+      tone: "info",
+      kind: "Mesaj",
+      title: message.subject || "Mesaj fără subiect",
+      meta: `${clientLabel(message)} · ${fmtAgo(message.created_at)}`,
+      action: "Răspunde",
+      to: `/admin/feedback?mesaj=${message.id}`,
+    })
+  }
+  for (const contract of today?.pendingContracts || []) {
+    todos.push({
+      key: `contract-${contract.id}`,
+      tone: "wait",
+      kind: "Contract",
+      title: `${clientLabel(contract)} nu a semnat încă`,
+      meta: [contract.package_name_ro || contract.template_title, `trimis ${fmtAgo(contract.created_at)}`].filter(Boolean).join(" · "),
+      action: "Vezi contractul",
+      to: contract.client_id ? `/admin/clients/${contract.client_id}?tab=contracte` : "/admin/contracts",
+    })
+  }
+  for (const invite of today?.pendingInvites || []) {
+    todos.push({
+      key: `invitatie-${invite.id}`,
+      tone: "neutral",
+      kind: "Invitație",
+      title: `${invite.email} nu și-a creat contul`,
+      meta: invite.expired ? `invitația a expirat · trimisă ${fmtAgo(invite.created_at)}` : `trimisă ${fmtAgo(invite.created_at)} · expiră ${fmtUntil(invite.expires_at)}`,
+      action: invite.expired ? "Trimite alta" : "Copiază linkul",
+      to: "/admin/clients#invitatii",
+    })
+  }
 
-  if (loading) return <LoadingState />;
+  const projects = today?.projects || []
+  const working = projects.filter((project) => project.done < project.total)
+  const finished = projects.filter((project) => project.total > 0 && project.done === project.total)
+
+  const subtitle = !today
+    ? "Ce așteaptă un răspuns de la tine și unde a ajuns fiecare proiect."
+    : todos.length === 0
+      ? "Nimic nu așteaptă un răspuns de la tine acum."
+      : todos.length === 1
+        ? "Un singur lucru așteaptă un răspuns de la tine."
+        : `${todos.length} lucruri așteaptă un răspuns de la tine.`
 
   return (
-    <motion.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
-      className={dashPage}
-    >
-      <DashboardPageHeader
-        kicker="Admin command center"
-        title="Blueprint operations"
-        subtitle="Manage clients, assigned sites, contracts, feedback and revenue from one focused workspace."
+    <Page>
+      <TitleBlock
+        code="A-01"
+        title="Azi"
+        subtitle={subtitle}
+        cells={[
+          { label: "Data", value: fmtDateShort(new Date()) },
+          { label: "De făcut", value: today ? todos.length : "—", tone: todos.length > 0 ? "wait" : undefined },
+          { label: "Clienți", value: stats.data ? stats.data.clientsCount : "—" },
+          {
+            label: "Pachete active",
+            value: stats.data ? `${stats.data.activePackages} · ${fmtMoney(stats.data.totalRevenue)}` : "—",
+          },
+        ]}
         actions={
           <>
-            <Link to="/admin/clients" className="inline-flex items-center gap-2 rounded-full bg-[#07101f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0f1730] dark:bg-primary-500 dark:hover:bg-primary-600">
-              Manage clients
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link to="/admin/sites" className="inline-flex items-center gap-2 rounded-full border border-[#0f1730]/10 bg-white/70 px-4 py-2.5 text-sm font-semibold text-[#07101f] transition-colors hover:border-primary-500/25 dark:border-white/10 dark:bg-gray-900/70 dark:text-white">
-              Assign sites
-            </Link>
+            <LinkButton to="/admin/contracts?nou=1" icon={FilePlus2}>
+              Contract nou
+            </LinkButton>
+            <LinkButton to="/admin/clients?invita=1" variant="primary" icon={UserPlus}>
+              Invită un client
+            </LinkButton>
           </>
         }
       />
 
-      <Link
-        to={needsAttention.href}
-        className="group flex items-start justify-between gap-4 rounded-2xl border border-amber-200/80 bg-amber-50 p-5 text-amber-950 shadow-sm transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-100"
-      >
-        <div className="flex gap-3">
-          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/70 dark:bg-white/10">
-            <AlertCircle className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold">{needsAttention.title}</h2>
-            <p className="mt-1 max-w-2xl text-sm opacity-80">{needsAttention.body}</p>
-          </div>
-        </div>
-        <ArrowRight className="mt-2 h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
-      </Link>
+      {pulse.error && <LoadError message={pulse.error} onRetry={pulse.reload} />}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Clients" value={stats?.clientsCount ?? 0} icon={Users} variant="primary" subtitle="Portal accounts" />
-        <StatCard title="Pending Contracts" value={stats?.pendingContracts ?? 0} icon={FileSignature} variant="secondary" subtitle="Needs follow-up" />
-        <StatCard title="Active Packages" value={stats?.activePackages ?? 0} icon={Package} variant="accent" subtitle="Assigned plans" />
-        <StatCard title="Revenue Active" value={stats ? formatCurrency(stats.totalRevenue) : "0 EUR"} icon={DollarSign} variant="green" subtitle="Current package value" />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className={dashPanel}>
-          <div>
-            <h2 className="font-display text-lg font-normal tracking-[-0.02em] text-[#07101f] dark:text-gray-100">Operational shortcuts</h2>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">High-frequency admin tasks first; slower setup tasks second.</p>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {quickLinks.map((link) => {
-              const Icon = link.icon;
-              return (
-                <Link
-                  key={link.href}
-                  to={link.href}
-                  className={link.priority ? `${dashLinkCard} border-primary-500/20 bg-primary-500/8` : dashLinkCard}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-gray-500 shadow-sm dark:bg-gray-800 dark:text-gray-400">
-                      <Icon className="h-[18px] w-[18px] transition-colors duration-200 group-hover:text-primary-600 dark:group-hover:text-primary-400" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-gray-800 dark:text-gray-200">{link.label}</p>
-                      <p className="truncate text-xs text-gray-500 dark:text-gray-400">{link.desc}</p>
-                    </div>
+      <div className="bp-cols bp-cols--main-side">
+        <Sheet title="De făcut" count={today ? todos.length : undefined} flush>
+          {!today ? (
+            pulse.error ? null : (
+              <SkeletonRows rows={5} />
+            )
+          ) : todos.length === 0 ? (
+            <Empty title="Ești la zi">
+              Aici apar contractele trimise și nesemnate, mesajele noi de la clienți, site-urile care au o problemă și invitațiile neacceptate.
+            </Empty>
+          ) : (
+            <ul className="bp-rows">
+              {todos.map((todo) => (
+                <li key={todo.key} className="bp-row bp-row--stack">
+                  <Status tone={todo.tone} className="min-[600px]:w-[5.75rem]">
+                    {todo.kind}
+                  </Status>
+                  <div className="bp-row-main">
+                    <span className="bp-row-title">{todo.title}</span>
+                    <span className="bp-row-meta">{todo.meta}</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-gray-300 transition-colors duration-200 group-hover:text-primary-500 dark:text-gray-600" />
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className={dashPanel}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-normal tracking-[-0.02em] text-[#07101f] dark:text-gray-100">Recent activity</h2>
-            <Link to="/admin/activity" className="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-300">
-              View all
-            </Link>
-          </div>
-          {activity.length ? (
-            <ul className="mt-4 space-y-3">
-              {activity.map((item) => (
-                <li key={item.id} className="flex gap-3 text-sm">
-                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-600 dark:text-primary-300">
-                    <Activity className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="line-clamp-2 text-gray-700 dark:text-gray-300">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">{actionLabels[item.action] || item.action}</span>: {item.description}
-                    </p>
-                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                      {item.client_name || item.client_email || "No client"} · {formatDate(item.created_at)}
-                    </p>
-                  </div>
+                  <LinkButton to={todo.to} size="sm">
+                    {todo.action}
+                  </LinkButton>
                 </li>
               ))}
             </ul>
-          ) : (
-            <div className="mt-4 rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-              No activity yet. Client actions and admin updates will appear here.
-            </div>
           )}
+        </Sheet>
+
+        <div className="bp-stack">
+          <Sheet
+            title="Proiecte în lucru"
+            count={today ? working.length : undefined}
+            flush
+            footer={
+              finished.length > 0 ? (
+                <p className="bp-note">
+                  Încheiate: {finished.map((project) => clientLabel(project)).join(", ")}.
+                </p>
+              ) : undefined
+            }
+          >
+            {!today ? (
+              pulse.error ? null : (
+                <SkeletonRows rows={3} />
+              )
+            ) : working.length === 0 ? (
+              <Empty title="Niciun proiect în lucru" action={<LinkButton to="/admin/clients" size="sm">Deschide clienții</LinkButton>}>
+                Un proiect apare aici după ce îi adaugi etape, din pagina clientului.
+              </Empty>
+            ) : (
+              <ul className="bp-rows">
+                {working.map((project) => (
+                  <li key={project.client_id}>
+                    <Link to={`/admin/clients/${project.client_id}?tab=etape`} className="bp-row !block">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="bp-row-title">{clientLabel(project)}</span>
+                        <Mono className="bp-note shrink-0">
+                          {project.done} din {project.total}
+                        </Mono>
+                      </span>
+                      <span className="bp-row-meta mb-2.5">{project.current_title ? `Acum: ${project.current_title}` : "Toate etapele sunt încheiate"}</span>
+                      <StageLine stages={project.stages} label={`Etapele proiectului ${clientLabel(project)}`} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Sheet>
         </div>
       </div>
-    </motion.div>
-  );
+
+      <Sheet
+        title="Ultimele mișcări"
+        flush
+        actions={
+          <LinkButton to="/admin/activity" variant="ghost" size="sm">
+            Tot jurnalul
+          </LinkButton>
+        }
+      >
+        <Loaded state={activity} rows={4}>
+          {(rows) =>
+            rows.length === 0 ? (
+              <Empty title="Încă nu s-a întâmplat nimic">Semnăturile, mesajele și etapele încheiate se adună aici, pe măsură ce apar.</Empty>
+            ) : (
+              <ul className="bp-rows">
+                {rows.map((entry) => (
+                  <li key={entry.id} className="bp-row">
+                    <div className="bp-row-main">
+                      <span className="block">{activitySentence(entry)}</span>
+                      <span className="bp-row-meta">{entry.client_name || entry.client_email || "Blueprint"}</span>
+                    </div>
+                    <span className="bp-note shrink-0">{fmtAgo(entry.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </Loaded>
+      </Sheet>
+
+    </Page>
+  )
 }

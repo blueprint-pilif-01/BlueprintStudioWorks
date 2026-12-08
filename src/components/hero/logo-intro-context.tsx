@@ -102,6 +102,7 @@ function LogoLoadingBar({
 
   return (
     <div
+      data-site-intro=""
       className="pointer-events-none fixed inset-0 z-[60] flex translate-y-[-3.5vh] items-end justify-center pb-[12vh] transition-opacity duration-400 ease-out"
       style={{ opacity: visible ? 1 : 0 }}
       aria-hidden="true"

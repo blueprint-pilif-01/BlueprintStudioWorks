@@ -1,112 +1,180 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Check, Star } from "lucide-react";
-import { api } from "@/lib/api";
-import { formatCurrency } from "@/lib/utils";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import { dashPage } from "@/components/dashboard/dashboard-ui";
-import type { Package } from "@/hooks/use-api";
+import { api } from "@/lib/api"
+import type { Package } from "@/hooks/use-api"
+import { fmtDate, fmtMoney } from "@/components/dashboard/format"
+import { Empty, LinkButton, Loaded, Page, Sheet, Status, TitleBlock, type Tone } from "@/components/dashboard/kit"
+import { useLoad } from "@/components/dashboard/use-load"
+import { periodWords } from "./portal"
 
-type MyPackage = { id: number; status: string; package_id: number; slug: string; name_ro: string; price: number; period: string | null; created_at: string };
+type MyPackage = {
+  id: number
+  status: string
+  slug: string
+  name_ro: string
+  price: number | string
+  period: string | null
+  created_at: string
+  started_at?: string | null
+  expires_at?: string | null
+}
+
+const PACKAGE_STATE: Record<string, { tone: Tone; label: string }> = {
+  active: { tone: "ok", label: "Activ" },
+  pending_signature: { tone: "wait", label: "Așteaptă semnătura" },
+  expired: { tone: "neutral", label: "Încheiat" },
+  cancelled: { tone: "neutral", label: "Retras" },
+}
+
+function priceLine(price: number | string, period: string | null | undefined) {
+  const words = periodWords(period)
+  return words ? `${fmtMoney(price)} ${words}` : fmtMoney(price)
+}
+
+function sinceLine(pkg: MyPackage) {
+  if (pkg.status === "active") {
+    const since = `activ din ${fmtDate(pkg.started_at || pkg.created_at)}`
+    return pkg.expires_at ? `${since}, până la ${fmtDate(pkg.expires_at)}` : since
+  }
+  if (pkg.status === "pending_signature") return "devine activ după ce semnezi contractul"
+  return `din ${fmtDate(pkg.created_at)}`
+}
+
+function askAbout(name: string) {
+  return `/dashboard/support?subiect=${encodeURIComponent(`Întrebare despre ${name}`)}`
+}
+
+function Offers({ title, offers }: { title: string; offers: Package[] }) {
+  if (offers.length === 0) return null
+  return (
+    <>
+      <h3 className="bp-cl-group">{title}</h3>
+      <ul className="bp-cl-offers">
+        {offers.map((offer) => {
+          const features = offer.features_ro || []
+          const period = periodWords(offer.period) || (offer.type === "plan" ? "pe proiect" : "")
+          return (
+            <li key={offer.id} className="bp-cl-offer">
+              <div className="min-w-0">
+                <span className="bp-row-title">{offer.name_ro}</span>
+                {offer.description_ro && <span className="bp-row-meta">{offer.description_ro}</span>}
+                {features.length > 0 && (
+                  <ul className="bp-cl-features">
+                    {features.slice(0, 4).map((feature, index) => (
+                      <li key={index}>{feature}</li>
+                    ))}
+                    {features.length > 4 && <li>și încă {features.length - 4} incluse</li>}
+                  </ul>
+                )}
+              </div>
+              <div className="bp-cl-offer-side">
+                <span className="bp-cl-price">
+                  {fmtMoney(offer.price)}
+                  {period && <small>{period}</small>}
+                </span>
+                <LinkButton to={askAbout(offer.name_ro)} size="sm">
+                  Întreabă despre acest pachet
+                </LinkButton>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
 
 export function DashboardPackagesPage() {
-  const [packages, setPackages] = useState<Package[]>([]);
-  const [myPackages, setMyPackages] = useState<MyPackage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const mine = useLoad(() => api<{ packages: MyPackage[] }>("/api/portal/my-packages").then((result) => result.packages || []))
+  const catalog = useLoad(() => api<{ packages: Package[] }>("/api/packages").then((result) => result.packages || []))
 
-  useEffect(() => {
-    Promise.all([
-      api<{ packages: Package[] }>("/api/packages"),
-      api<{ packages: MyPackage[] }>("/api/portal/my-packages"),
-    ]).then(([pkgRes, myRes]) => {
-      setPackages(pkgRes.packages || []);
-      setMyPackages(myRes.packages || []);
-    }).catch(console.error).finally(() => setLoading(false));
-  }, []);
+  const owned = mine.data || []
+  const active = owned.filter((pkg) => pkg.status === "active")
+  const waiting = owned.filter((pkg) => pkg.status === "pending_signature")
+  const takenSlugs = new Set([...active, ...waiting].map((pkg) => pkg.slug))
 
-  if (loading)
-    return (
-      <div className={dashPage}>
-        <div className="h-28 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-32 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-          ))}
-        </div>
-      </div>
-    );
-
-  const mySlugs = new Set(myPackages.map((p) => p.slug));
-  const plans = packages.filter((p) => p.type === "plan");
-  const addons = packages.filter((p) => p.type === "addon");
+  const offers = (catalog.data || []).filter((offer) => !takenSlugs.has(offer.slug))
+  const plans = offers.filter((offer) => offer.type === "plan")
+  const addons = offers.filter((offer) => offer.type === "addon")
+  const hasPlan = (catalog.data || []).some((offer) => offer.type === "plan" && takenSlugs.has(offer.slug))
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={dashPage}>
-      <DashboardPageHeader
-        kicker="Client workspace"
-        title="Packages"
-        subtitle="Pachetele tale active și serviciile disponibile pentru proiect."
+    <Page>
+      <TitleBlock
+        code="C-06"
+        title="Pachete"
+        subtitle="Ce ai luat de la noi și ce mai poți adăuga oricând."
+        cells={[
+          { label: "Active", value: mine.data ? active.length : "—" },
+          { label: "Așteaptă semnătura", value: mine.data ? waiting.length : "—", tone: waiting.length > 0 ? "wait" : undefined },
+        ]}
       />
 
-      {myPackages.length > 0 && (
-        <div>
-          <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Your packages</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {myPackages.map((p) => (
-              <div key={p.id} className="flex items-center justify-between rounded-xl border border-white/55 bg-white/72 px-5 py-4 shadow-[0_8px_24px_rgba(15,23,48,0.05)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
-                <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{p.name_ro}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{formatCurrency(p.price)}{p.period && ` / ${p.period}`}</p>
-                </div>
-                <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg ${
-                  p.status === "active" ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400" : p.status === "pending_signature" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400" : "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
-                }`}>{p.status.replace("_", " ")}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div>
-        <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Available plans</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {plans.map((p) => (
-            <div key={p.id} className={`rounded-xl border p-5 transition-shadow ${mySlugs.has(p.slug) ? "bg-primary-500/5 dark:bg-primary-500/10 border-primary-300/40 dark:border-primary-500/30 shadow-md" : "bg-white dark:bg-gray-800 border-gray-200/80 dark:border-gray-700/80 shadow-sm hover:shadow-md"}`}>
-              {p.is_popular && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 rounded-md mb-2">
-                  <Star className="h-3 w-3" fill="currentColor" /> Popular
-                </span>
-              )}
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{p.name_ro}</p>
-              <p className="text-lg font-bold text-primary-600 dark:text-primary-400 mt-1">{formatCurrency(p.price)}<span className="text-xs font-normal text-gray-400 dark:text-gray-500"> / project</span></p>
-              <ul className="mt-3 space-y-1">
-                {(p.features_ro || []).slice(0, 4).map((f, i) => (
-                  <li key={i} className="flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    <Check className="h-3.5 w-3.5 text-primary-500 flex-shrink-0 mt-0.5" />
-                    <span className="line-clamp-1">{f}</span>
-                  </li>
-                ))}
+      <Sheet title="Pachetele tale" count={mine.data ? owned.length : undefined} flush>
+        <Loaded state={mine} rows={2}>
+          {() =>
+            owned.length === 0 ? (
+              <Empty title="Încă nu ai niciun pachet">
+                Pachetele apar aici după ce stabilim împreună ce construim. Mai jos vezi ce oferim; dacă te interesează ceva, întreabă-ne.
+              </Empty>
+            ) : (
+              <ul className="bp-rows">
+                {owned.map((pkg) => {
+                  const state = PACKAGE_STATE[pkg.status] || { tone: "neutral" as Tone, label: pkg.status }
+                  return (
+                    <li key={pkg.id} className="bp-row bp-row--stack">
+                      <Status tone={state.tone} className="min-[600px]:w-[9.5rem]">
+                        {state.label}
+                      </Status>
+                      <div className="bp-row-main">
+                        <span className="bp-row-title">{pkg.name_ro}</span>
+                        <span className="bp-row-meta">
+                          {priceLine(pkg.price, pkg.period)} · {sinceLine(pkg)}
+                        </span>
+                      </div>
+                      {pkg.status === "pending_signature" && (
+                        <LinkButton to="/dashboard/contracts" variant="primary" size="sm">
+                          Semnează contractul
+                        </LinkButton>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
-              {mySlugs.has(p.slug) && <p className="mt-3 text-[11px] font-semibold text-primary-600">Assigned to you</p>}
-            </div>
-          ))}
-        </div>
-      </div>
+            )
+          }
+        </Loaded>
+      </Sheet>
 
-      {addons.length > 0 && (
-        <div>
-          <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Add-on services</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {addons.map((p) => (
-              <div key={p.id} className={`rounded-xl border p-5 ${mySlugs.has(p.slug) ? "bg-primary-500/5 dark:bg-primary-500/10 border-primary-300/40 dark:border-primary-500/30" : "bg-white dark:bg-gray-800 border-gray-200/80 dark:border-gray-700/80"} shadow-sm`}>
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{p.name_ro}</p>
-                <p className="text-lg font-bold text-primary-600 dark:text-primary-400 mt-1">{formatCurrency(p.price)}{p.period && <span className="text-xs font-normal text-gray-400 dark:text-gray-500"> / {p.period}</span>}</p>
-                {mySlugs.has(p.slug) && <p className="mt-2 text-[11px] font-semibold text-primary-600">Active</p>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </motion.div>
-  );
+      <Sheet
+        title="Ce mai poți adăuga"
+        flush
+        footer={
+          offers.length > 0 ? (
+            <p className="bp-note">Butonul „Întreabă despre acest pachet” deschide un mesaj către noi. Nu cumperi nimic apăsându-l.</p>
+          ) : undefined
+        }
+      >
+        <Loaded state={catalog} rows={4}>
+          {() =>
+            offers.length === 0 ? (
+              <Empty
+                title="Ai deja tot ce oferim"
+                action={
+                  <LinkButton to="/dashboard/support" size="sm">
+                    Scrie-ne un mesaj
+                  </LinkButton>
+                }
+              >
+                Dacă ai nevoie de ceva ce nu se află pe listă, scrie-ne și găsim o soluție.
+              </Empty>
+            ) : (
+              <>
+                <Offers title={hasPlan ? "Alte planuri" : "Planuri"} offers={plans} />
+                <Offers title="Servicii suplimentare" offers={addons} />
+              </>
+            )
+          }
+        </Loaded>
+      </Sheet>
+    </Page>
+  )
 }

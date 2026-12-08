@@ -63,7 +63,15 @@ exports.list = async (req, res) => {
     const db = getDatabase();
     const clients = await db.prepare(`
       SELECT c.id, c.email, c.name, c.created_at, c.last_login,
-             (SELECT json_agg(site_slug) FROM client_sites cs WHERE cs.client_id = c.id) as site_slugs
+             (SELECT json_agg(site_slug) FROM client_sites cs WHERE cs.client_id = c.id) as site_slugs,
+             (SELECT COUNT(*)::int FROM project_milestones m WHERE m.client_id = c.id) as stages_total,
+             (SELECT COUNT(*)::int FROM project_milestones m WHERE m.client_id = c.id AND m.status = 'completed') as stages_done,
+             (SELECT m.title FROM project_milestones m WHERE m.client_id = c.id AND m.status <> 'completed'
+               ORDER BY (m.status = 'in_progress') DESC, m.sort_order ASC, m.created_at ASC LIMIT 1) as current_stage,
+             (SELECT COUNT(*)::int FROM client_packages cp WHERE cp.client_id = c.id AND cp.status = 'active') as active_packages,
+             (SELECT COUNT(*)::int FROM contract_invites ci WHERE ci.client_id = c.id AND ci.is_disabled = FALSE
+               AND NOT EXISTS (SELECT 1 FROM contract_submissions cs WHERE cs.invite_id = ci.id AND cs.status = 'SIGNED')) as pending_contracts,
+             (SELECT COUNT(*)::int FROM feedback f WHERE f.client_id = c.id AND f.status = 'new') as new_messages
       FROM clients c
       ORDER BY c.created_at DESC
     `).all();
@@ -389,6 +397,163 @@ exports.listActivity = async (req, res) => {
 
     const rows = await db.prepare(sql).all(...params);
     res.json({ activity: rows || [] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+/**
+ * GET /api/clients/invites - Admin: invitations that were sent and not accepted yet.
+ * The link is rebuilt from the stored token so it can be copied again.
+ */
+exports.listInvites = async (req, res) => {
+  try {
+    const db = getDatabase();
+    const rows = await db.prepare(`
+      SELECT id, email, token, expires_at, created_at
+      FROM client_invites
+      WHERE used_at IS NULL
+      ORDER BY created_at DESC
+    `).all();
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const now = Date.now();
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      invites: (rows || []).map((row) => ({
+        id: row.id,
+        email: row.email,
+        created_at: row.created_at,
+        expires_at: row.expires_at,
+        expired: row.expires_at ? new Date(row.expires_at).getTime() < now : false,
+        inviteUrl: `${frontendUrl}/accept-invite?token=${row.token}`,
+      })),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+/**
+ * DELETE /api/clients/invites/:id - Admin: withdraw an invitation nobody accepted.
+ */
+exports.revokeInvite = async (req, res) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid invite' });
+    const db = getDatabase();
+    const result = await db.prepare(`DELETE FROM client_invites WHERE id = $1 AND used_at IS NULL`).run(id);
+    if (result.changes === 0) return res.status(404).json({ error: 'Invite not found' });
+    res.json({ message: 'Invite removed' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+/**
+ * GET /api/clients/:clientId - Admin: one client.
+ */
+exports.getOne = async (req, res) => {
+  try {
+    const id = Number.parseInt(req.params.clientId, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid client' });
+    const db = getDatabase();
+    const client = await db.prepare(`
+      SELECT c.id, c.email, c.name, c.created_at, c.last_login,
+             (SELECT json_agg(site_slug) FROM client_sites cs WHERE cs.client_id = c.id) as site_slugs
+      FROM clients c
+      WHERE c.id = $1
+    `).get(id);
+    if (!client) return res.status(404).json({ error: 'Client not found' });
+    res.json({ client });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+/**
+ * GET /api/clients/today - Admin: what waits for an answer, and where every project stands.
+ */
+exports.today = async (req, res) => {
+  try {
+    const db = getDatabase();
+    const pendingContracts = await db.prepare(`
+      SELECT ci.id, ci.contract_number, ci.created_at, ci.client_id,
+             ct.title as template_title,
+             c.name as client_name, c.email as client_email,
+             p.name_ro as package_name_ro
+      FROM contract_invites ci
+      JOIN contract_templates ct ON ct.id = ci.template_id
+      LEFT JOIN clients c ON c.id = ci.client_id
+      LEFT JOIN client_packages cp ON cp.id = ci.client_package_id
+      LEFT JOIN packages p ON p.id = cp.package_id
+      WHERE ci.is_disabled = FALSE
+        AND NOT EXISTS (SELECT 1 FROM contract_submissions cs WHERE cs.invite_id = ci.id AND cs.status = 'SIGNED')
+      ORDER BY ci.created_at ASC
+    `).all();
+    const newMessages = await db.prepare(`
+      SELECT f.id, f.client_id, f.site_slug, f.subject, f.message, f.created_at,
+             c.name as client_name, c.email as client_email
+      FROM feedback f
+      JOIN clients c ON c.id = f.client_id
+      WHERE f.status = 'new'
+      ORDER BY f.created_at DESC
+    `).all();
+    const pendingInvites = await db.prepare(`
+      SELECT id, email, created_at, expires_at
+      FROM client_invites
+      WHERE used_at IS NULL
+      ORDER BY created_at DESC
+    `).all();
+    const milestones = await db.prepare(`
+      SELECT m.client_id, m.title, m.status, m.completed_at,
+             c.name as client_name, c.email as client_email
+      FROM project_milestones m
+      JOIN clients c ON c.id = m.client_id
+      ORDER BY m.client_id ASC, m.sort_order ASC, m.created_at ASC
+    `).all();
+
+    const byClient = new Map();
+    for (const row of milestones || []) {
+      if (!byClient.has(row.client_id)) {
+        byClient.set(row.client_id, {
+          client_id: row.client_id,
+          client_name: row.client_name,
+          client_email: row.client_email,
+          stages: [],
+        });
+      }
+      byClient.get(row.client_id).stages.push({ title: row.title, status: row.status, completed_at: row.completed_at });
+    }
+    const projects = [...byClient.values()].map((project) => {
+      const done = project.stages.filter((stage) => stage.status === 'completed').length;
+      const current =
+        project.stages.find((stage) => stage.status === 'in_progress') ||
+        project.stages.find((stage) => stage.status === 'pending') ||
+        null;
+      return { ...project, total: project.stages.length, done, current_title: current ? current.title : null };
+    });
+    // Work in progress first (the least advanced last), finished projects at the end.
+    projects.sort((a, b) => {
+      const aDone = a.done === a.total;
+      const bDone = b.done === b.total;
+      if (aDone !== bDone) return aDone ? 1 : -1;
+      return b.done / (b.total || 1) - a.done / (a.total || 1);
+    });
+
+    const now = Date.now();
+    res.json({
+      pendingContracts: pendingContracts || [],
+      newMessages: newMessages || [],
+      pendingInvites: (pendingInvites || []).map((row) => ({
+        ...row,
+        expired: row.expires_at ? new Date(row.expires_at).getTime() < now : false,
+      })),
+      projects,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });

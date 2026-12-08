@@ -1,0 +1,455 @@
+/* Page styles for the admin area of the dashboard. Shared pieces live in dashboard.css; only --bp-* variables here. */
+
+/* ---------- A link kept on screen so it can be copied ---------- */
+
+.bp .bp-adm-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.bp .bp-adm-copy .bp-input {
+  font-family: var(--bp-font-mono);
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 600px) {
+  .bp .bp-adm-copy {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+/* ---------- Small tags in a table cell ("contract nesemnat", "mesaj nou") ---------- */
+
+.bp .bp-adm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+@media (max-width: 719px) {
+  .bp .bp-adm-chips {
+    justify-content: flex-end;
+  }
+}
+
+/* ---------- A form that sits on one line when there is room ---------- */
+
+.bp .bp-adm-inline {
+  display: grid;
+  gap: 0.875rem;
+  align-items: end;
+}
+
+.bp .bp-adm-inline > .bp-btn {
+  justify-self: start;
+}
+
+@media (min-width: 720px) {
+  .bp .bp-adm-inline {
+    grid-template-columns: repeat(var(--bp-adm-fields, 1), minmax(0, 1fr)) auto;
+  }
+
+  /* Hints under the fields would push the button off the fields' line. */
+  .bp .bp-adm-inline > .bp-field {
+    align-self: start;
+  }
+
+  .bp .bp-adm-inline > .bp-btn {
+    align-self: start;
+    margin-top: 1.59375rem;
+  }
+}
+
+/* A line of explanation at the top of an edge-to-edge sheet */
+.bp .bp-adm-intro {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--bp-rule-2);
+  color: var(--bp-ink-2);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-adm-intro {
+    padding: 0.75rem 0.875rem;
+  }
+}
+
+/* A block inside a sheet, ruled off from the list above it */
+.bp .bp-adm-block {
+  padding: 1.25rem;
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+/* Right under a sheet head or an intro line the rule is already drawn. */
+.bp .bp-sheet-head + .bp-adm-block,
+.bp .bp-adm-intro + .bp-adm-block {
+  border-top: 0;
+}
+
+.bp .bp-adm-block > .bp-h {
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-adm-block {
+    padding: 0.875rem;
+  }
+}
+
+/* ---------- Preview sites as a ruled grid of checkboxes ---------- */
+
+.bp .bp-adm-sites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.bp .bp-adm-site {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-width: 0;
+  /* The 1px overlap lets neighbours share one rule instead of doubling it. */
+  margin: 0 -1px -1px 0;
+  padding: 0.625rem 1.25rem;
+  border-right: 1px solid var(--bp-rule-2);
+  border-bottom: 1px solid var(--bp-rule-2);
+  cursor: pointer;
+}
+
+.bp .bp-adm-site:hover {
+  background: var(--bp-sheet-2);
+}
+
+.bp .bp-adm-site[data-on="true"] {
+  background: var(--bp-select);
+}
+
+.bp .bp-adm-site input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.1875rem;
+}
+
+.bp .bp-adm-site-text {
+  min-width: 0;
+}
+
+.bp .bp-adm-site-text strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-adm-site-text span {
+  display: block;
+  color: var(--bp-ink-3);
+  font-family: var(--bp-font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-adm-site {
+    padding: 0.625rem 0.875rem;
+  }
+}
+
+/* ---------- Stage rows: order, title, state, remove ---------- */
+
+.bp .bp-adm-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(9rem, auto) auto;
+  gap: 0.5rem 0.875rem;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-rows > .bp-adm-stage:first-child {
+  border-top: 0;
+}
+
+.bp .bp-adm-stage > :last-child {
+  justify-self: end;
+}
+
+/* A list that follows a block inside the same sheet needs its own rule above. */
+.bp .bp-adm-block + .bp-rows {
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-adm-order {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.bp .bp-adm-order button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--bp-rule);
+  border-radius: 4px;
+  background: var(--bp-sheet);
+  color: var(--bp-ink-2);
+  cursor: pointer;
+}
+
+.bp .bp-adm-order button:hover:not(:disabled) {
+  border-color: var(--bp-ink-2);
+  color: var(--bp-ink);
+}
+
+.bp .bp-adm-order button:disabled {
+  color: var(--bp-rule);
+  cursor: default;
+}
+
+.bp .bp-adm-order svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 719px) {
+  .bp .bp-adm-stage {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .bp .bp-adm-stage > .bp-row-main {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .bp .bp-adm-stage > .bp-adm-order {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .bp .bp-adm-stage > .bp-input {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .bp .bp-adm-stage > :last-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (pointer: coarse) {
+  .bp .bp-adm-order button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* ---------- Messages: a list where one message opens in place ---------- */
+
+.bp .bp-adm-msgs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bp .bp-adm-msg + .bp-adm-msg {
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-adm-msg[data-open="true"] {
+  background: var(--bp-sheet-2);
+}
+
+.bp .bp-adm-msg-head {
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr) auto auto;
+  grid-template-areas: "status main time mark";
+  gap: 0.25rem 0.875rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.875rem 1.25rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bp .bp-adm-msg-head:hover {
+  background: var(--bp-sheet-2);
+}
+
+.bp .bp-adm-msg-head > .bp-status {
+  grid-area: status;
+  justify-self: start;
+}
+
+.bp .bp-adm-msg-head > .bp-row-main {
+  grid-area: main;
+}
+
+.bp .bp-adm-msg-time {
+  grid-area: time;
+  color: var(--bp-ink-3);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.bp .bp-adm-msg-mark {
+  grid-area: mark;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--bp-ink-3);
+  transition: transform 200ms var(--bp-ease);
+}
+
+.bp .bp-adm-msg[data-open="true"] .bp-adm-msg-mark {
+  transform: rotate(180deg);
+}
+
+.bp .bp-adm-msg-excerpt {
+  display: block;
+  overflow: hidden;
+  color: var(--bp-ink-2);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bp .bp-adm-msg-body {
+  display: grid;
+  gap: 1rem;
+  padding: 0.25rem 1.25rem 1.25rem calc(1.25rem + 5.75rem + 0.875rem);
+}
+
+.bp .bp-adm-msg-text {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--bp-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The answer already sent: ruled off under the message, not boxed. */
+.bp .bp-adm-reply {
+  max-width: 70ch;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--bp-rule);
+}
+
+.bp .bp-adm-reply p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bp .bp-adm-msg-body .bp-field {
+  max-width: 70ch;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-adm-msg-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "status time mark"
+      "main main main";
+    padding: 0.75rem 0.875rem;
+  }
+
+  .bp .bp-adm-msg-time {
+    justify-self: end;
+  }
+
+  .bp .bp-adm-msg-body {
+    padding: 0.25rem 0.875rem 0.875rem;
+  }
+}
+
+/* ---------- Journal: rows grouped under the day they happened ---------- */
+
+.bp .bp-adm-day {
+  margin: 0;
+  padding: 0.4375rem 1.25rem;
+  border-top: 1px solid var(--bp-rule);
+  border-bottom: 1px solid var(--bp-rule-2);
+  background: var(--bp-sheet-2);
+  color: var(--bp-ink-2);
+  font-family: var(--bp-font-display);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bp .bp-adm-days > :first-child > .bp-adm-day {
+  border-top: 0;
+}
+
+.bp .bp-adm-log {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  gap: 0.125rem 0.875rem;
+  align-items: baseline;
+  padding: 0.6875rem 1.25rem;
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-rows > .bp-adm-log:first-child {
+  border-top: 0;
+}
+
+.bp .bp-adm-log-time {
+  color: var(--bp-ink-3);
+  font-family: var(--bp-font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp .bp-adm-log-who {
+  color: var(--bp-ink-3);
+  font-size: 0.8125rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-adm-filters {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--bp-rule-2);
+}
+
+@media (min-width: 640px) {
+  .bp .bp-adm-filters {
+    grid-template-columns: repeat(2, minmax(0, 16rem));
+  }
+}
+
+@media (max-width: 599px) {
+  .bp .bp-adm-day {
+    padding: 0.4375rem 0.875rem;
+  }
+
+  .bp .bp-adm-log {
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    padding: 0.6875rem 0.875rem;
+  }
+
+  .bp .bp-adm-log-who {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .bp .bp-adm-filters {
+    padding: 0.875rem;
+  }
+}

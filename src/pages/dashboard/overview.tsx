@@ -1,288 +1,224 @@
-import { useEffect, useMemo, useState, type ComponentType } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { Link } from "react-router-dom";
-import {
-  Activity,
-  ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  Clock3,
-  FileSignature,
-  Globe,
-  MessageSquare,
-  Package,
-  Target,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useAuth } from "@/contexts/auth-context";
-import { StatCard } from "@/components/dashboard/stat-card";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import { dashLinkCard, dashPage, dashPanel, dashInset } from "@/components/dashboard/dashboard-ui";
-import { api } from "@/lib/api";
-
-type DashboardData = {
-  stats: { sitesCount: number; pendingContracts: number; activePackages: number; progressPercent?: number };
-  recentNotes: { id: number; content: string; created_at: string }[];
-};
-
-type ActivityItem = { id: number; action: string; description: string; created_at: string };
-
-type ActionCard = {
-  label: string;
-  desc: string;
-  href: string;
-  icon: ComponentType<{ className?: string }>;
-};
-
-const actions: ActionCard[] = [
-  { label: "View my site", desc: "Preview and review analytics", href: "/dashboard/my-site", icon: Globe },
-  { label: "Contracts", desc: "Sign and download files", href: "/dashboard/contracts", icon: FileSignature },
-  { label: "Progress", desc: "Check milestones", href: "/dashboard/progress", icon: Target },
-  { label: "Support", desc: "Send feedback or requests", href: "/dashboard/support", icon: MessageSquare },
-];
-
-const actionLabels: Record<string, string> = {
-  contract_signed: "Contract signed",
-  contract_generated: "Contract generated",
-  feedback_sent: "Feedback sent",
-  feedback_replied: "Admin replied",
-  package_assigned: "Package assigned",
-  milestone_created: "Milestone added",
-  milestone_updated: "Milestone updated",
-  client_invite_accepted: "Joined",
-};
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("ro-RO", { month: "short", day: "numeric" });
-}
-
-function LoadingState() {
-  return (
-    <div className="max-w-6xl space-y-6" aria-busy="true">
-      <div className="h-28 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div key={item} className="h-32 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-        ))}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="h-64 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-        <div className="h-64 animate-pulse rounded-2xl bg-white dark:bg-gray-800" />
-      </div>
-    </div>
-  );
-}
-
-function NextAction({
-  pendingContracts,
-  progress,
-}: {
-  pendingContracts: number;
-  progress: number;
-}) {
-  if (pendingContracts > 0) {
-    return {
-      href: "/dashboard/contracts",
-      icon: FileSignature,
-      tone: "amber",
-      title: `Review ${pendingContracts} pending contract${pendingContracts > 1 ? "s" : ""}`,
-      body: "This is the fastest way to keep the project moving.",
-      action: "Open contracts",
-    };
-  }
-
-  if (progress < 100) {
-    return {
-      href: "/dashboard/progress",
-      icon: Target,
-      tone: "primary",
-      title: "Check the current milestone",
-      body: "See what is done, what is active, and what still needs attention.",
-      action: "View progress",
-    };
-  }
-
-  return {
-    href: "/dashboard/support",
-    icon: CheckCircle2,
-    tone: "emerald",
-    title: "Project is in good shape",
-    body: "Send feedback if you want changes or new work planned.",
-    action: "Send feedback",
-  };
-}
-
-function NextActionCard({ pendingContracts, progress }: { pendingContracts: number; progress: number }) {
-  const next = NextAction({ pendingContracts, progress });
-  const Icon = next.icon;
-  const toneClasses = {
-    amber: "bg-amber-50 text-amber-900 border-amber-200/80 dark:bg-amber-900/20 dark:text-amber-100 dark:border-amber-700/60",
-    primary: "bg-primary-50 text-primary-900 border-primary-200/80 dark:bg-primary-900/20 dark:text-primary-100 dark:border-primary-700/60",
-    emerald: "bg-emerald-50 text-emerald-900 border-emerald-200/80 dark:bg-emerald-900/20 dark:text-emerald-100 dark:border-emerald-700/60",
-  }[next.tone];
-
-  return (
-    <Link to={next.href} className={`group block rounded-2xl border p-5 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md ${toneClasses}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex gap-3">
-          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/70 dark:bg-white/10">
-            <Icon className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold">{next.title}</h2>
-            <p className="mt-1 max-w-2xl text-sm opacity-80">{next.body}</p>
-          </div>
-        </div>
-        <span className="hidden items-center gap-1 text-xs font-semibold sm:inline-flex">
-          {next.action}
-          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
-        </span>
-      </div>
-    </Link>
-  );
-}
+import { Link } from "react-router-dom"
+import { FileSignature, MessageSquare } from "lucide-react"
+import { api } from "@/lib/api"
+import { useAuth } from "@/contexts/auth-context"
+import { activitySentence, type ActivityEntry } from "@/components/dashboard/activity-text"
+import { fmtAgo } from "@/components/dashboard/format"
+import { Empty, LinkButton, Loaded, Mono, Page, Sheet, StageLine, Status, TitleBlock, withCurrentStage } from "@/components/dashboard/kit"
+import { useLoad } from "@/components/dashboard/use-load"
+import { loadMyContracts, loadMyMessages, loadMySites, loadMyStages, messageState, siteAddress, siteName } from "./portal"
 
 export function DashboardOverviewPage() {
-  const { user } = useAuth();
-  const prefersReducedMotion = useReducedMotion();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth()
+  const stages = useLoad(loadMyStages)
+  const contracts = useLoad(loadMyContracts)
+  const sites = useLoad(loadMySites)
+  const messages = useLoad(loadMyMessages)
+  const activity = useLoad(() =>
+    api<{ activity: ActivityEntry[] }>("/api/portal/activity").then((result) => (result.activity || []).slice(0, 6))
+  )
 
-  useEffect(() => {
-    Promise.all([
-      api<DashboardData>("/api/portal/dashboard").then(setData).catch(console.error),
-      api<{ activity: ActivityItem[] }>("/api/portal/activity")
-        .then((r) => setActivity((r.activity || []).slice(0, 5)))
-        .catch(console.error),
-    ]).finally(() => setLoading(false));
-  }, []);
+  const toSign = (contracts.data || []).filter((contract) => contract.status === "pending")
+  const stageList = withCurrentStage(stages.data || [])
+  const total = stageList.length
+  const done = stageList.filter((stage) => stage.status === "completed").length
+  const current = stageList.find((stage) => stage.status === "in_progress")
 
-  const progress = data?.stats.progressPercent ?? 0;
-  const firstName = useMemo(() => user?.name || user?.email?.split("@")[0] || "there", [user]);
-
-  if (loading) return <LoadingState />;
+  // The one thing that matters now: a signature first, otherwise where the work is.
+  let headline = "Aici vezi unde a ajuns proiectul tău și ce ai de făcut."
+  if (contracts.data && stages.data) {
+    if (toSign.length === 1) headline = "Ai un contract de semnat. După semnătură mergem mai departe cu proiectul."
+    else if (toSign.length > 1) headline = `Ai ${toSign.length} contracte de semnat. După semnături mergem mai departe cu proiectul.`
+    else if (total === 0) headline = "Nu ai nimic de făcut acum. Pregătim planul proiectului, iar etapele apar aici imediat ce le stabilim."
+    else if (done === total) headline = "Toate etapele proiectului sunt încheiate. Dacă vrei să schimbi ceva, scrie-ne."
+    else if (current) headline = `Nu ai nimic de făcut acum. Lucrăm la etapa „${current.title}”.`
+  }
 
   return (
-    <motion.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
-      className={dashPage}
-    >
-      <DashboardPageHeader
-        kicker="Client workspace"
-        title={`Welcome back, ${firstName}`}
-        subtitle="Your site preview, contracts, progress, support messages and analytics live here."
+    <Page>
+      <TitleBlock
+        code="C-01"
+        title={user?.name ? `Bună, ${user.name}` : "Bine ai venit"}
+        subtitle={headline}
+        cells={[
+          { label: "Etape încheiate", value: stages.data ? (total > 0 ? `${done} din ${total}` : "—") : "—" },
+          { label: "De semnat", value: contracts.data ? toSign.length : "—", tone: toSign.length > 0 ? "wait" : undefined },
+          { label: "Site-uri", value: sites.data ? sites.data.length : "—" },
+        ]}
         actions={
-          <>
-            <Link to="/dashboard/my-site" className="inline-flex items-center gap-2 rounded-full bg-[#07101f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0f1730] dark:bg-primary-500 dark:hover:bg-primary-600">
-              Open my site
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link to="/dashboard/support" className="inline-flex items-center gap-2 rounded-full border border-[#0f1730]/10 bg-white/70 px-4 py-2.5 text-sm font-semibold text-[#07101f] transition-colors hover:border-primary-500/25 dark:border-white/10 dark:bg-gray-900/70 dark:text-white">
-              Send feedback
-            </Link>
-          </>
+          <LinkButton to="/dashboard/support" icon={MessageSquare}>
+            Scrie-ne un mesaj
+          </LinkButton>
         }
       />
 
-      <NextActionCard pendingContracts={data?.stats.pendingContracts ?? 0} progress={progress} />
+      <div className="bp-cols bp-cols--main-side">
+        <div className="bp-stack">
+          <Sheet title="Ce ai de făcut" count={contracts.data ? toSign.length : undefined} flush>
+            <Loaded state={contracts} rows={2}>
+              {() =>
+                toSign.length === 0 ? (
+                  <Empty title="Nu ai nimic de făcut acum">
+                    Când avem nevoie de tine, de obicei pentru semnătura pe un contract, apare aici și te anunțăm și pe e-mail.
+                  </Empty>
+                ) : (
+                  <ul className="bp-rows">
+                    {toSign.map((contract) => (
+                      <li key={contract.id} className="bp-row bp-row--stack">
+                        <Status tone="wait">De semnat</Status>
+                        <div className="bp-row-main">
+                          <span className="bp-row-title">{contract.template_title}</span>
+                          <span className="bp-row-meta">
+                            {[contract.package_name_ro, `primit ${fmtAgo(contract.created_at)}`].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
+                        <LinkButton to={`/dashboard/contracts/${contract.id}/sign`} variant="primary" size="sm" icon={FileSignature}>
+                          Citește și semnează
+                        </LinkButton>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </Loaded>
+          </Sheet>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Assigned Sites" value={data?.stats.sitesCount ?? 0} icon={Globe} variant="primary" subtitle="Preview access" />
-        <StatCard
-          title="Pending Contracts"
-          value={data?.stats.pendingContracts ?? 0}
-          icon={FileSignature}
-          variant="secondary"
-          subtitle={data?.stats.pendingContracts ? "Needs your signature" : "Nothing pending"}
-        />
-        <StatCard title="Active Packages" value={data?.stats.activePackages ?? 0} icon={Package} variant="accent" subtitle="Assigned services" />
-        <StatCard title="Project Progress" value={`${progress}%`} icon={Target} variant="green" subtitle="Milestones completed" />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className={dashPanel}>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-lg font-normal tracking-[-0.02em] text-[#07101f] dark:text-gray-100">Primary actions</h2>
-              <p className="mt-1 text-xs text-[#4b5567] dark:text-gray-400">Most client tasks should start here.</p>
-            </div>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {actions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <Link
-                  key={action.href}
-                  to={action.href}
-                  className={dashLinkCard}
-                >
-                  <div className="flex min-w-0 items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/80 text-[#4b5567] shadow-sm dark:bg-gray-800 dark:text-gray-400">
-                      <Icon className="h-4 w-4 transition-colors duration-200 group-hover:text-primary-600 dark:group-hover:text-primary-400" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#07101f] dark:text-gray-200">{action.label}</p>
-                      <p className="truncate text-xs text-[#4b5567] dark:text-gray-400">{action.desc}</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-[#0f1730]/25 transition-colors duration-200 group-hover:text-primary-500 dark:text-gray-600" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className={dashPanel}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Recent activity</h2>
-            <Clock3 className="h-4 w-4 text-gray-400" />
-          </div>
-          {activity.length ? (
-            <ul className="mt-4 space-y-3">
-              {activity.map((item) => (
-                <li key={item.id} className="flex gap-3 text-sm">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary-500" />
-                  <div className="min-w-0">
-                    <p className="line-clamp-2 text-gray-700 dark:text-gray-300">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">{actionLabels[item.action] || item.action}</span>: {item.description}
+          <Sheet
+            title="Unde a ajuns proiectul"
+            flush
+            actions={
+              total > 0 ? (
+                <LinkButton to="/dashboard/progress" variant="ghost" size="sm">
+                  Toate etapele
+                </LinkButton>
+              ) : undefined
+            }
+          >
+            <Loaded state={stages} rows={2}>
+              {() =>
+                total === 0 ? (
+                  <Empty title="Încă nu am stabilit etapele">
+                    După ce punem la punct planul, vezi aici fiecare etapă a proiectului și care dintre ele este în lucru.
+                  </Empty>
+                ) : (
+                  <div className="bp-sheet-body">
+                    <p className="bp-cl-now">
+                      <span>
+                        {current ? (
+                          <>
+                            Acum lucrăm la <strong>{current.title}</strong>
+                          </>
+                        ) : (
+                          <strong>Toate etapele sunt încheiate</strong>
+                        )}
+                      </span>
+                      <Mono className="bp-note">
+                        {done} din {total} încheiate
+                      </Mono>
                     </p>
-                    <p className="mt-0.5 text-xs text-gray-400 dark:text-gray-500">{formatDate(item.created_at)}</p>
+                    <StageLine stages={stageList} variant="full" />
                   </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className={cn(dashInset, "mt-4 border-dashed p-4 text-sm text-[#4b5567] dark:text-gray-400")}>
-              No activity yet. Updates will appear here once your project moves.
-            </div>
-          )}
+                )
+              }
+            </Loaded>
+          </Sheet>
+        </div>
+
+        <div className="bp-stack">
+          <Sheet title={sites.data && sites.data.length > 1 ? "Site-urile tale" : "Site-ul tău"} flush>
+            <Loaded state={sites} rows={1}>
+              {(list) =>
+                list.length === 0 ? (
+                  <Empty title="Site-ul nu este încă disponibil">
+                    Imediat ce avem o primă versiune de arătat, o găsești aici și o poți deschide direct din cont.
+                  </Empty>
+                ) : (
+                  <ul className="bp-rows">
+                    {list.map((site) => (
+                      <li key={site.slug} className="bp-row">
+                        <div className="bp-row-main">
+                          <span className="bp-row-title">{siteName(site)}</span>
+                          <span className="bp-row-meta">{siteAddress(site) || "Versiune de previzualizare"}</span>
+                        </div>
+                        <LinkButton to="/dashboard/my-site" size="sm">
+                          Deschide
+                        </LinkButton>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </Loaded>
+          </Sheet>
+
+          <Sheet
+            title="Mesaje"
+            flush
+            actions={
+              messages.data && messages.data.length > 0 ? (
+                <LinkButton to="/dashboard/support" variant="ghost" size="sm">
+                  Toate mesajele
+                </LinkButton>
+              ) : undefined
+            }
+          >
+            <Loaded state={messages} rows={2}>
+              {(list) =>
+                list.length === 0 ? (
+                  <Empty
+                    title="Niciun mesaj încă"
+                    action={
+                      <LinkButton to="/dashboard/support" size="sm">
+                        Scrie un mesaj
+                      </LinkButton>
+                    }
+                  >
+                    Ai o întrebare sau vrei să schimbi ceva pe site? Scrie-ne și îți răspundem aici.
+                  </Empty>
+                ) : (
+                  <ul className="bp-rows">
+                    {list.slice(0, 3).map((message) => {
+                      const state = messageState(message)
+                      return (
+                        <li key={message.id}>
+                          <Link to="/dashboard/support" className="bp-row">
+                            <div className="bp-row-main">
+                              <span className="bp-row-title">{message.subject || "Mesaj fără subiect"}</span>
+                              <span className="bp-row-meta">{fmtAgo(message.created_at)}</span>
+                            </div>
+                            <Status tone={state.tone}>{state.label}</Status>
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )
+              }
+            </Loaded>
+          </Sheet>
         </div>
       </div>
 
-      {data?.recentNotes?.length ? (
-        <div className={dashPanel}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-normal tracking-[-0.02em] text-[#07101f] dark:text-gray-100">Recent notes</h2>
-            <Link to="/dashboard/support" className="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-300">
-              View all
-            </Link>
-          </div>
-          <ul className="mt-4 grid gap-3 md:grid-cols-2">
-            {data.recentNotes.slice(0, 4).map((note) => (
-              <li key={note.id} className="rounded-xl bg-gray-50 p-4 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
-                <Activity className="mb-2 h-4 w-4 text-primary-500" />
-                <p className="line-clamp-2">{note.content}</p>
-                <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">{formatDate(note.created_at)}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </motion.div>
-  );
+      <Sheet title="Ultimele mișcări" flush>
+        <Loaded state={activity} rows={3}>
+          {(rows) =>
+            rows.length === 0 ? (
+              <Empty title="Încă nu s-a întâmplat nimic">
+                Semnăturile, mesajele și etapele încheiate se adună aici, pe măsură ce apar.
+              </Empty>
+            ) : (
+              <ul className="bp-rows">
+                {rows.map((entry) => (
+                  <li key={entry.id} className="bp-row">
+                    <div className="bp-row-main">{activitySentence(entry, true)}</div>
+                    <span className="bp-note shrink-0">{fmtAgo(entry.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </Loaded>
+      </Sheet>
+    </Page>
+  )
 }

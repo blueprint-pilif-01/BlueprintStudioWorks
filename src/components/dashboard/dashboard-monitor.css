@@ -1,0 +1,149 @@
+/* Page styles for the monitor area of the dashboard. Shared pieces live in dashboard.css; only --bp-* variables here. */
+
+/* A part of the page that buttons scroll to (the add form, the alert channels, a new key). */
+.bp .bp-mon-anchor {
+  scroll-margin-top: 1rem;
+}
+
+/* ---------- A watched site ---------- */
+
+.bp .bp-mon-site {
+  display: block;
+}
+
+.bp .bp-mon-site-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.bp .bp-mon-site-head > .bp-row-main {
+  flex: 1 1 17rem;
+}
+
+.bp .bp-mon-site-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  margin-bottom: 0.25rem;
+}
+
+.bp .bp-mon-site-name .bp-h {
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-mon-site-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .bp .bp-mon-site-actions {
+    justify-content: flex-end;
+    max-width: 31rem;
+  }
+}
+
+/* What is wrong right now: the failing checks and the last error, in the tone of the site's state. */
+.bp .bp-mon-faults {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--bp-wait);
+  border-radius: 4px;
+  background: var(--bp-wait-bg);
+  color: var(--bp-ink);
+  font-size: 0.875rem;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-mon-faults[data-tone="bad"] {
+  border-color: var(--bp-bad);
+  background: var(--bp-bad-bg);
+}
+
+.bp .bp-mon-faults li::first-letter {
+  text-transform: uppercase;
+}
+
+.bp .bp-mon-more {
+  margin-top: 0.5rem;
+}
+
+.bp .bp-mon-incidents {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--bp-rule-2);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.bp .bp-mon-incidents li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-mon-incidents p {
+  margin: 0.125rem 0 0;
+}
+
+/* The channels an alert left on, with the ones that failed as tags. */
+.bp .bp-mon-sent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+/* ---------- Text, codes and the one-time key ---------- */
+
+.bp .bp-mon-text {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 70ch;
+  color: var(--bp-ink-2);
+  font-size: 0.875rem;
+}
+
+.bp .bp-mon-text p {
+  margin: 0;
+}
+
+.bp .bp-mon-steps {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.bp .bp-mon-code {
+  padding: 0.0625rem 0.3125rem;
+  border-radius: 2px;
+  background: var(--bp-mute-bg);
+  color: var(--bp-ink);
+  font-family: var(--bp-font-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-mon-key {
+  display: block;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--bp-field-rule);
+  border-radius: 4px;
+  background: var(--bp-sheet-2);
+  color: var(--bp-ink);
+  font-family: var(--bp-font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  word-break: break-all;
+  user-select: all;
+}

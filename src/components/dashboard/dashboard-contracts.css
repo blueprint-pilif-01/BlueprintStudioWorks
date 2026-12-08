@@ -1,0 +1,478 @@
+/*
+ * Page styles for the contracts area of the dashboard (contracts, templates, the provider's
+ * signature, packages) and for the three contract pieces shared with the client portal:
+ * the text editor, the paper preview and the signature pad.
+ * Shared pieces live in dashboard.css; only --bp-* variables here, with two deliberate
+ * exceptions that stay the same in both themes: the contract is paper (black on white)
+ * and the signature pad is white with dark ink, because that is what ends up in the PDF.
+ */
+
+/* ---------- Filters above a table ---------- */
+
+.bp .bp-ctr-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-ctr-filters .bp-field {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.bp .bp-ctr-inline-notice {
+  padding: 0.875rem 1.25rem 0;
+}
+
+.bp .bp-ctr-cell {
+  display: block;
+  min-width: 0;
+}
+
+.bp .bp-ctr-cell > span {
+  display: block;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-ctr-filters {
+    padding: 0.75rem 0.875rem;
+  }
+
+  .bp .bp-ctr-filters .bp-field {
+    max-width: none;
+  }
+
+  .bp .bp-ctr-inline-notice {
+    padding: 0.75rem 0.875rem 0;
+  }
+}
+
+/* ---------- Contract text editor ---------- */
+
+.bp .bp-ctr-editor {
+  min-width: 0;
+  border: 1px solid var(--bp-field-rule);
+  border-radius: 4px;
+  background: var(--bp-sheet);
+}
+
+.bp .bp-ctr-editor:has(.ProseMirror:focus) {
+  border-color: var(--bp-action);
+  outline: 2px solid var(--bp-focus);
+  outline-offset: 0;
+}
+
+.bp .bp-ctr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  border-bottom: 1px solid var(--bp-rule);
+  border-radius: 3px 3px 0 0;
+  background: var(--bp-sheet-2);
+}
+
+.bp .bp-ctr-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bp-ink-2);
+  cursor: pointer;
+}
+
+.bp .bp-ctr-tool svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.bp .bp-ctr-tool:hover {
+  background: var(--bp-select);
+  color: var(--bp-ink);
+}
+
+.bp .bp-ctr-tool[aria-pressed="true"] {
+  border-color: var(--bp-action);
+  background: var(--bp-select);
+  color: var(--bp-action);
+}
+
+.bp .bp-ctr-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bp .bp-ctr-tool:disabled:hover {
+  background: transparent;
+  color: var(--bp-ink-2);
+}
+
+.bp .bp-ctr-tool-sep {
+  flex: none;
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 0.25rem;
+  background: var(--bp-rule);
+}
+
+.bp .bp-ctr-editor-body {
+  max-height: 32rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror {
+  min-height: 18rem;
+  outline: none;
+  color: var(--bp-ink);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror h2 {
+  margin: 1rem 0 0.5rem;
+  font-family: var(--bp-font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror h3 {
+  margin: 0.75rem 0 0.375rem;
+  font-family: var(--bp-font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror p {
+  margin: 0 0 0.75rem;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror ul,
+.bp .bp-ctr-editor-body .ProseMirror ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.375rem;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror ul {
+  list-style: disc;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror ol {
+  list-style: decimal;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror li p {
+  margin: 0;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.bp .bp-ctr-editor-body .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--bp-ink-3);
+  pointer-events: none;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-ctr-editor-body {
+    padding: 0.875rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .bp .bp-ctr-tool {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* ---------- The contract as paper (same in both themes) ---------- */
+
+.bp .bp-ctr-paper {
+  min-width: 0;
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--bp-rule);
+  border-radius: 2px;
+  background: #ffffff;
+  color: #14181f;
+  color-scheme: light;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.bp pre.bp-ctr-paper {
+  white-space: pre-wrap;
+}
+
+.bp .bp-ctr-paper h1,
+.bp .bp-ctr-paper h2 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.bp .bp-ctr-paper h3,
+.bp .bp-ctr-paper h4 {
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.bp .bp-ctr-paper p {
+  margin: 0 0 0.75rem;
+}
+
+.bp .bp-ctr-paper ul,
+.bp .bp-ctr-paper ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.375rem;
+}
+
+.bp .bp-ctr-paper ul {
+  list-style: disc;
+}
+
+.bp .bp-ctr-paper ol {
+  list-style: decimal;
+}
+
+.bp .bp-ctr-paper li p {
+  margin: 0;
+}
+
+.bp .bp-ctr-paper strong,
+.bp .bp-ctr-paper b {
+  font-weight: 600;
+}
+
+.bp .bp-ctr-paper em,
+.bp .bp-ctr-paper i {
+  font-style: italic;
+}
+
+.bp .bp-ctr-paper blockquote {
+  margin: 0 0 0.75rem;
+  padding-left: 1rem;
+  border-left: 1px solid #8f99aa;
+}
+
+.bp .bp-ctr-paper hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid #b9c0cc;
+}
+
+.bp .bp-ctr-paper table {
+  width: 100%;
+  margin: 0 0 0.75rem;
+  border-collapse: collapse;
+}
+
+.bp .bp-ctr-paper th,
+.bp .bp-ctr-paper td {
+  padding: 0.375rem 0.5rem;
+  border: 1px solid #b9c0cc;
+  text-align: left;
+  vertical-align: top;
+}
+
+.bp .bp-ctr-paper > :first-child {
+  margin-top: 0;
+}
+
+.bp .bp-ctr-paper > :last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-ctr-paper {
+    padding: 1rem;
+  }
+}
+
+/* ---------- Signature pad (white, dark ink, in both themes) ---------- */
+
+.bp .bp-ctr-pad {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  min-width: 0;
+}
+
+.bp .bp-ctr-pad-area {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px dashed var(--bp-field-rule);
+  border-radius: 4px;
+  background: #ffffff;
+  color-scheme: light;
+}
+
+.bp .bp-ctr-pad-area canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 10rem;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.bp .bp-ctr-pad-line {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  bottom: 2.25rem;
+  border-top: 1px solid #c5d3e8;
+  pointer-events: none;
+}
+
+.bp .bp-ctr-pad-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem 1.5rem;
+  color: #56637f;
+  font-size: 0.875rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* A saved signature, shown as it will appear on paper */
+.bp .bp-ctr-sig {
+  flex: none;
+  width: 8rem;
+  height: 3rem;
+  border: 1px solid var(--bp-rule);
+  border-radius: 2px;
+  background: #ffffff;
+  object-fit: contain;
+}
+
+.bp .bp-ctr-sig--none {
+  border-style: dashed;
+  background: transparent;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-ctr-sig {
+    width: 6.5rem;
+  }
+}
+
+/* ---------- Template editor: the words that fill themselves in ---------- */
+
+.bp .bp-ctr-tokens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bp .bp-ctr-tokens li {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--bp-rule-2);
+  font-size: 0.875rem;
+  color: var(--bp-ink-2);
+}
+
+.bp .bp-ctr-tokens li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.bp .bp-ctr-tokens li:last-child {
+  padding-bottom: 0;
+}
+
+.bp .bp-ctr-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--bp-rule);
+  border-radius: 3px;
+  background: var(--bp-sheet-2);
+  color: var(--bp-ink);
+  font-family: var(--bp-font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.bp .bp-ctr-token:hover {
+  border-color: var(--bp-action);
+  background: var(--bp-select);
+}
+
+.bp .bp-ctr-token svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--bp-ink-3);
+}
+
+.bp textarea.bp-ctr-code {
+  font-family: var(--bp-font-mono);
+  font-size: 0.875rem;
+}
+
+@media (pointer: coarse) {
+  .bp .bp-ctr-token {
+    min-height: 2.25rem;
+  }
+}
+
+/* ---------- Packages: a row that opens into its form ---------- */
+
+.bp .bp-ctr-pkg-form {
+  padding: 1rem 1.25rem 1.25rem;
+  border-top: 1px dashed var(--bp-rule);
+  background: var(--bp-sheet-2);
+}
+
+.bp .bp-ctr-price {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.bp .bp-ctr-price .bp-input {
+  max-width: 9rem;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-ctr-pkg-form {
+    padding: 0.875rem;
+  }
+}

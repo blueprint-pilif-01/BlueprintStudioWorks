@@ -28,6 +28,8 @@ backend/node_modules
 backend/uploads
 backend/startup.log
 backend/logs
+backend/private-backups/
+backend/.monitor-cron.json*
 
 # Environment files and secrets — only the dummy .example templates are tracked.
 # Real config (including .env.production) is deployed via the host, never committed.

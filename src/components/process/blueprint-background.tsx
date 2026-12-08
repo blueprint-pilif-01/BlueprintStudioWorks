@@ -64,10 +64,7 @@ function cubicBezier(p1x: number, p1y: number, p2x: number, p2y: number) {
 const easeDraw = cubicBezier(0.33, 0, 0.2, 1)
 
 function useViewportSize() {
-  const [size, setSize] = useState(() => ({
-    w: typeof window === "undefined" ? 1440 : window.innerWidth,
-    h: typeof window === "undefined" ? 900 : window.innerHeight,
-  }))
+  const [size, setSize] = useState({ w: 1440, h: 900 })
 
   useEffect(() => {
     let frame = 0
@@ -77,6 +74,7 @@ function useViewportSize() {
         setSize({ w: window.innerWidth, h: window.innerHeight })
       )
     }
+    onResize()
     window.addEventListener("resize", onResize)
     return () => {
       cancelAnimationFrame(frame)
@@ -138,7 +136,9 @@ export function BlueprintBackground() {
 
   const { w, h } = useViewportSize()
   const lines = useMemo(() => buildLines(w, h), [w, h])
-  const framePerimeter = (w - FRAME * 2 + (h - FRAME * 2)) * 2
+  const frameWidth = Math.max(0, w - FRAME * 2)
+  const frameHeight = Math.max(0, h - FRAME * 2)
+  const framePerimeter = (frameWidth + frameHeight) * 2
 
   useEffect(() => {
     // Reset when we leave /process so a future direct visit can draw in again.
@@ -286,8 +286,8 @@ export function BlueprintBackground() {
             ref={frameRef}
             x={FRAME}
             y={FRAME}
-            width={w - FRAME * 2}
-            height={h - FRAME * 2}
+            width={frameWidth}
+            height={frameHeight}
             fill="none"
             stroke={LINE}
             strokeWidth={1.1}

@@ -1,36 +1,64 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Save, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { ContractRichEditor } from "@/components/dashboard/contract-rich-editor";
-import { api } from "@/lib/api";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { useEffect, useState } from "react"
+import { useLocation, useNavigate, useParams } from "react-router-dom"
+import { Copy, Save } from "lucide-react"
+import { api } from "@/lib/api"
+import { ContractRichEditor } from "@/components/dashboard/contract-rich-editor"
+import { errorText } from "@/components/dashboard/format"
+import {
+  Button,
+  Field,
+  Input,
+  LoadError,
+  Notice,
+  Page,
+  Sheet,
+  SkeletonRows,
+  Status,
+  Textarea,
+  TitleBlock,
+  copyText,
+  useFlash,
+} from "@/components/dashboard/kit"
+import { useLoad } from "@/components/dashboard/use-load"
+import { ContractsTabs } from "./contracts-tabs"
 
-type FieldDef = { key: string; label?: string; name?: string };
+type FieldDef = { key: string; label?: string; name?: string }
 
 type Template = {
-  id: number;
-  title: string;
-  nickname: string | null;
-  raw_text: string;
-  fields?: FieldDef[] | string;
-};
+  id: number
+  title: string
+  nickname: string | null
+  raw_text: string
+  fields?: FieldDef[] | string
+}
 
-const PLACEHOLDER_HINT = "{{client_name}}, {{client_email}}, {{contract_date}}, {{provider_name}}, {{provider_signature}}";
+const TEMPLATES_PATH = "/admin/contracts/templates"
+const BACK = { to: TEMPLATES_PATH, label: "Șabloane" }
+
+/** The words between double braces that the contract fills in by itself. */
+const TOKENS: { token: string; meaning: string }[] = [
+  { token: "{{client_name}}", meaning: "numele clientului" },
+  { token: "{{client_email}}", meaning: "adresa de e-mail a clientului" },
+  { token: "{{contract_date}}", meaning: "data la care clientul semnează" },
+  { token: "{{provider_name}}", meaning: "Blueprint Studio Works" },
+  { token: "{{provider_signature}}", meaning: "locul semnăturii tale, cea salvată la „Semnătura mea”" },
+]
 
 function parseFields(raw: FieldDef[] | string | undefined): FieldDef[] {
-  if (!raw) return [];
+  if (!raw) return []
   if (typeof raw === "string") {
-    try { return JSON.parse(raw); } catch { return []; }
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
   }
-  return raw;
+  return raw
 }
 
 function fieldsToLines(fields: FieldDef[]) {
-  return fields.map((f) => `${f.key}|${f.label || f.name || f.key}`).join("\n");
+  return fields.map((field) => `${field.key}|${field.label || field.name || field.key}`).join("\n")
 }
 
 function linesToFields(text: string): FieldDef[] {
@@ -39,159 +67,233 @@ function linesToFields(text: string): FieldDef[] {
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line) => {
-      const [key, ...rest] = line.split("|");
-      const label = rest.join("|").trim();
-      return { key: key.trim(), label: label || key.trim() };
-    });
+      const [key, ...rest] = line.split("|")
+      const label = rest.join("|").trim()
+      return { key: key.trim(), label: label || key.trim() }
+    })
+    .filter((field) => field.key)
 }
 
-const DEFAULT_RAW = `<p><strong>CONTRACT</strong></p><p>Între Blueprint Studio Works și {{client_name}} ({{client_email}}), la data de {{contract_date}}.</p><p>[Completează clauzele contractului aici.]</p><p>Semnătură client: ___________________</p><p>Semnătură furnizor:<br>{{provider_signature}}</p>`;
+const DEFAULT_RAW = `<p><strong>CONTRACT</strong></p><p>Între Blueprint Studio Works și {{client_name}} ({{client_email}}), la data de {{contract_date}}.</p><p>[Completează clauzele contractului aici.]</p><p>Semnătură client: ___________________</p><p>Semnătură furnizor:<br>{{provider_signature}}</p>`
 
 export function AdminContractTemplateEditorPage() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const isNew = !id || id === "new";
+  const { id } = useParams<{ id: string }>()
+  const isNew = !id || id === "new"
+  // Set by the form right after it creates a template and moves to its address.
+  const location = useLocation()
+  const justCreated = Boolean((location.state as { creat?: boolean } | null)?.creat)
 
-  const [loading, setLoading] = useState(!isNew);
-  const [title, setTitle] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [rawText, setRawText] = useState(isNew ? DEFAULT_RAW : "");
-  const [editorKey, setEditorKey] = useState(isNew ? "new" : id || "new");
-  const [fieldLines, setFieldLines] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const template = useLoad<Template | null>(async () => {
+    if (isNew) return null
+    const result = await api<{ templates: Template[] }>("/api/contracts/templates")
+    const found = (result.templates || []).find((entry) => entry.id === Number.parseInt(id!, 10))
+    if (!found) throw new Error("Template not found")
+    return found
+  }, [id, isNew])
 
+  if (isNew) return <TemplateForm key="nou" template={null} justCreated={false} />
+  if (template.data && String(template.data.id) === id) return <TemplateForm key={template.data.id} template={template.data} justCreated={justCreated} />
+
+  return (
+    <Page>
+      <TitleBlock code="A-04" title="Șablon de contract" back={BACK} />
+      <ContractsTabs />
+      {template.error ? (
+        <LoadError message={template.error} onRetry={template.reload} />
+      ) : (
+        <Sheet title="Textul contractului" flush>
+          <div role="status" aria-label="Se încarcă">
+            <SkeletonRows rows={5} />
+          </div>
+        </Sheet>
+      )}
+    </Page>
+  )
+}
+
+function TemplateForm({ template, justCreated }: { template: Template | null; justCreated: boolean }) {
+  const navigate = useNavigate()
+  const isNew = template === null
+
+  const [title, setTitle] = useState(template?.title || "")
+  const [nickname, setNickname] = useState(template?.nickname || "")
+  const [rawText, setRawText] = useState(template ? template.raw_text || "" : DEFAULT_RAW)
+  const [fieldLines, setFieldLines] = useState(template ? fieldsToLines(parseFields(template.fields)) : "")
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [titleError, setTitleError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, showSaved] = useFlash()
+  const [copied, showCopied] = useFlash(1800)
+
+  // Closing the tab or reloading with unsaved text asks first.
   useEffect(() => {
-    if (isNew) return;
-    api<{ templates: Template[] }>("/api/contracts/templates")
-      .then((res) => {
-        const tpl = (res.templates || []).find((t) => t.id === parseInt(id!));
-        if (!tpl) {
-          setError("Template not found");
-          return;
-        }
-        setTitle(tpl.title);
-        setNickname(tpl.nickname || "");
-        setRawText(tpl.raw_text || "");
-        setEditorKey(String(tpl.id));
-        setFieldLines(fieldsToLines(parseFields(tpl.fields)));
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : "Load failed"))
-      .finally(() => setLoading(false));
-  }, [id, isNew]);
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty])
 
-  async function handleSave() {
-    if (!title.trim() || !rawText.trim()) {
-      setError("Title and contract text are required");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    const body = {
-      title,
-      nickname: nickname || null,
-      raw_text: rawText,
-      fields: linesToFields(fieldLines),
-    };
-    try {
-      if (isNew) {
-        const res = await api<{ template: { id: number } }>("/api/contracts/templates", { method: "POST", body });
-        navigate(`/admin/contracts/templates/${res.template.id}/edit`, { replace: true });
-      } else {
-        await api(`/api/contracts/templates/${id}`, { method: "PUT", body });
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Save failed");
-    } finally {
-      setSaving(false);
+  const savedNote = saved || (justCreated && !dirty ? "Salvat" : null)
+
+  function change<T>(setter: (value: T) => void) {
+    return (value: T) => {
+      setter(value)
+      setDirty(true)
     }
   }
 
-  if (loading) return <div className="animate-pulse text-gray-400 text-sm">Loading editor...</div>;
+  async function save() {
+    setError(null)
+    setTitleError(null)
+    if (!title.trim()) {
+      setTitleError("Scrie un titlu, ca să recunoști șablonul în listă.")
+      return
+    }
+    if (!rawText.replace(/<[^>]*>/g, "").trim()) {
+      setError("Scrie textul contractului înainte să salvezi.")
+      return
+    }
+    setSaving(true)
+    const body = {
+      title: title.trim(),
+      nickname: nickname.trim() || null,
+      raw_text: rawText,
+      fields: linesToFields(fieldLines),
+    }
+    try {
+      if (isNew) {
+        const result = await api<{ template: { id: number } }>("/api/contracts/templates", { method: "POST", body })
+        navigate(`${TEMPLATES_PATH}/${result.template.id}/edit`, { replace: true, state: { creat: true } })
+        return
+      }
+      await api(`/api/contracts/templates/${template.id}`, { method: "PUT", body })
+      setDirty(false)
+      showSaved("Salvat")
+    } catch (err) {
+      setError(errorText(err, "Șablonul nu a putut fi salvat. Încearcă din nou."))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const customFields = linesToFields(fieldLines)
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-4xl space-y-6">
-      <Link
-        to="/admin/contracts/templates"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to templates
-      </Link>
-
-      <DashboardPageHeader
-        title={isNew ? "New template" : "Edit template"}
-        subtitle="Use placeholders for dynamic fields. Clients fill custom fields when signing."
+    <Page>
+      <TitleBlock
+        code="A-04"
+        title={isNew ? "Șablon nou" : title.trim() || "Șablon fără titlu"}
+        subtitle="Textul contractului. Ce scrii între acolade duble se completează singur la fiecare contract."
+        back={BACK}
         actions={
-          <Button variant="primary" size="sm" disabled={saving} onClick={handleSave}>
-            <Save className="h-3.5 w-3.5 mr-1.5" /> {saving ? "Saving..." : "Save"}
-          </Button>
+          <>
+            {(savedNote || dirty) && (
+              <span className="self-center !flex-none" role="status">
+                {dirty ? <Status tone="wait">modificări nesalvate</Status> : <Status tone="ok">{savedNote}</Status>}
+              </span>
+            )}
+            <Button variant="primary" icon={Save} loading={saving} onClick={save}>
+              {isNew ? "Salvează șablonul" : "Salvează"}
+            </Button>
+          </>
         }
       />
+      <ContractsTabs />
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <Notice tone="bad">{error}</Notice>}
 
-      <div className="rounded-2xl border border-white/55 bg-white/72 p-5 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Title</label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contract title"
-              className="mt-1 !bg-gray-50 dark:!bg-gray-700 !border-gray-200 dark:!border-gray-600"
-            />
+      <div className="bp-cols bp-cols--main-side">
+        <Sheet title="Textul contractului">
+          <div className="bp-form">
+            <div className="bp-form-row">
+              <Field label="Titlu" error={titleError}>
+                {(control) => (
+                  <Input {...control} value={title} onChange={(event) => change(setTitle)(event.target.value)} placeholder="de exemplu: Contract de realizare site" />
+                )}
+              </Field>
+              <Field label="Notă pentru tine" optional hint="Apare doar în lista ta de șabloane.">
+                {(control) => (
+                  <Input {...control} value={nickname} onChange={(event) => change(setNickname)(event.target.value)} placeholder="de exemplu: varianta cu mentenanță" />
+                )}
+              </Field>
+            </div>
+            <div className="bp-field">
+              <span className="bp-field-label">Text</span>
+              <ContractRichEditor initialContent={rawText} onChange={change(setRawText)} />
+              <span className="bp-field-hint">Poți lipi textul direct din Word: îngroșările, listele și titlurile se păstrează.</span>
+            </div>
           </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Nickname (optional)</label>
-            <Input
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              placeholder="Internal label"
-              className="mt-1 !bg-gray-50 dark:!bg-gray-700 !border-gray-200 dark:!border-gray-600"
-            />
-          </div>
-        </div>
+        </Sheet>
 
-        <div>
-          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Contract text</label>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-2">
-            Paste from Word to keep bold, italic, lists. Placeholders: {PLACEHOLDER_HINT}
-          </p>
-          <ContractRichEditor
-            key={editorKey}
-            initialContent={rawText}
-            onChange={setRawText}
-          />
-        </div>
+        <div className="bp-stack">
+          <Sheet title="Se completează singure">
+            <p className="bp-note mb-3">Apasă pe un cuvânt ca să îl copiezi, apoi lipește-l în text acolo unde trebuie să apară.</p>
+            <ul className="bp-ctr-tokens">
+              {TOKENS.map((entry) => (
+                <li key={entry.token}>
+                  <button
+                    type="button"
+                    className="bp-ctr-token"
+                    onClick={async () => {
+                      const ok = await copyText(entry.token)
+                      showCopied(ok ? `Am copiat ${entry.token}` : "Nu am putut copia. Selectează cuvântul și copiază-l de mână.")
+                    }}
+                  >
+                    {entry.token}
+                    <Copy aria-hidden />
+                  </button>
+                  <span>{entry.meaning}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="bp-note mt-2 min-h-[1.25rem]" role="status">
+              {copied}
+            </p>
+          </Sheet>
 
-        <div>
-          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Custom fields (optional)</label>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-1">One per line: key|Label shown to client</p>
-          <Textarea
-            value={fieldLines}
-            onChange={(e) => setFieldLines(e.target.value)}
-            placeholder={"project_name|Project name\nbudget|Budget"}
-            rows={4}
-            className="mt-1 !bg-gray-50 dark:!bg-gray-700 !border-gray-200 dark:!border-gray-600 font-mono text-sm"
-          />
+          <Sheet title="Completate de client">
+            <div className="bp-form">
+              <Field
+                label="Câmpuri cerute clientului la semnare"
+                optional
+                hint="Câte un rând pentru fiecare: numele scurt (fără spații), o bară verticală, apoi întrebarea pe care o vede clientul."
+              >
+                {(control) => (
+                  <Textarea
+                    {...control}
+                    className="bp-ctr-code"
+                    value={fieldLines}
+                    onChange={(event) => change(setFieldLines)(event.target.value)}
+                    placeholder={"nume_firma|Numele firmei\ncui|Codul fiscal (CUI)"}
+                    rows={4}
+                    spellCheck={false}
+                  />
+                )}
+              </Field>
+              {customFields.length > 0 && (
+                <p className="bp-note">
+                  În text le pui așa:{" "}
+                  {customFields.map((field, index) => (
+                    <span key={`${field.key}-${index}`}>
+                      {index > 0 && ", "}
+                      <span className="bp-mono">{`{{${field.key}}}`}</span>
+                    </span>
+                  ))}
+                  . Clientul le completează înainte să semneze.
+                </p>
+              )}
+            </div>
+          </Sheet>
         </div>
       </div>
 
       {!isNew && (
-        <div className="rounded-xl border border-red-200/60 dark:border-red-900/40 p-4 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Delete template</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Not available yet — templates with active contracts cannot be removed.</p>
-          </div>
-          <Button variant="ghost" size="sm" disabled className="text-red-500 opacity-50">
-            <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
-          </Button>
-        </div>
+        <p className="bp-note">
+          Dacă schimbi șablonul, se schimbă și contractele trimise cu el care nu au fost încă semnate. Contractele semnate rămân așa cum au fost semnate. Un șablon nu se
+          poate șterge deocamdată.
+        </p>
       )}
-    </motion.div>
-  );
+    </Page>
+  )
 }

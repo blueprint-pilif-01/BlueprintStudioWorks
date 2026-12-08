@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { globalIgnores } from 'eslint/config'
 
 export default tseslint.config([
-  globalIgnores(['dist']),
+  // monitoring-kit/ is the shared monitoring piece: kept identical in every site, not linted as this app's source.
+  globalIgnores(['dist', 'monitoring-kit']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

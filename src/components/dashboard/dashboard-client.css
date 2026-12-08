@@ -1,0 +1,224 @@
+/* Page styles for the client area of the dashboard. Shared pieces live in dashboard.css; only --bp-* variables here. */
+
+/* ---------- Acasă: the line above the stage bar ---------- */
+
+.bp .bp-cl-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.875rem;
+  color: var(--bp-ink-2);
+}
+
+.bp .bp-cl-now strong {
+  color: var(--bp-ink);
+  font-weight: 600;
+}
+
+/* ---------- Etapele proiectului: the list under the stage bar ---------- */
+
+.bp .bp-cl-steps {
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+/* ---------- Semnarea contractului: the contract as paper ---------- */
+
+/*
+ * The contract reads black on white in both themes, exactly as the PDF the
+ * client keeps: the light colour scheme is forced here and the system paper
+ * and ink colours are used.
+ */
+.bp .bp-cl-paper {
+  color-scheme: light;
+  max-height: min(72vh, 46rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem 1.75rem;
+  background: Canvas;
+  color: CanvasText;
+  border-radius: 0 0 3px 3px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Whatever colours the contract text carries elsewhere, on this paper it takes the paper's ink. */
+.bp .bp-cl-paper.bp-cl-paper :is(p, li, pre, h1, h2, h3, h4, td, th, blockquote, span, div, strong, em) {
+  color: inherit;
+}
+
+.bp .bp-cl-paper:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 999px) {
+  .bp .bp-cl-paper {
+    max-height: 60vh;
+  }
+}
+
+@media (max-width: 599px) {
+  .bp .bp-cl-paper {
+    padding: 1rem;
+  }
+}
+
+/* ---------- Pachete: what can be added ---------- */
+
+.bp .bp-cl-group {
+  margin: 0;
+  padding: 0.5rem 1.25rem;
+  border-top: 1px solid var(--bp-rule-2);
+  border-bottom: 1px solid var(--bp-rule-2);
+  background: var(--bp-sheet-2);
+  color: var(--bp-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bp .bp-cl-group:first-child {
+  border-top: 0;
+}
+
+.bp .bp-cl-offers,
+.bp .bp-cl-features,
+.bp .bp-cl-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bp .bp-cl-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1.5rem;
+  align-items: start;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-cl-offer:first-child {
+  border-top: 0;
+}
+
+.bp .bp-cl-offer-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.625rem;
+  text-align: right;
+}
+
+.bp .bp-cl-price {
+  font-family: var(--bp-font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  color: var(--bp-ink);
+  white-space: nowrap;
+}
+
+.bp .bp-cl-price small {
+  display: block;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--bp-ink-3);
+}
+
+.bp .bp-cl-features {
+  display: grid;
+  gap: 0.1875rem;
+  margin-top: 0.5rem;
+  max-width: 62ch;
+  color: var(--bp-ink-2);
+  font-size: 0.875rem;
+}
+
+.bp .bp-cl-features li {
+  position: relative;
+  padding-left: 1rem;
+}
+
+.bp .bp-cl-features li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6875rem;
+  width: 0.4375rem;
+  height: 1px;
+  background: var(--bp-ink-3);
+}
+
+@media (max-width: 599px) {
+  .bp .bp-cl-group {
+    padding: 0.5rem 0.875rem;
+  }
+
+  .bp .bp-cl-offer {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.875rem;
+  }
+
+  .bp .bp-cl-offer-side {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* ---------- Mesaje: the form beside the thread ---------- */
+
+@media (min-width: 1000px) {
+  .bp .bp-cl-compose-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  }
+}
+
+.bp .bp-cl-msg {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--bp-rule-2);
+}
+
+.bp .bp-cl-msg:first-child {
+  border-top: 0;
+}
+
+.bp .bp-cl-msg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bp .bp-cl-msg-text {
+  margin: 0.5rem 0 0;
+  max-width: 70ch;
+  color: var(--bp-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The answer hangs from the message it answers: a ruled indent, not a box in a box. */
+.bp .bp-cl-reply {
+  margin-top: 0.875rem;
+  padding-left: 0.875rem;
+  border-left: 1px solid var(--bp-field-rule);
+}
+
+.bp .bp-cl-reply-from {
+  display: block;
+  color: var(--bp-action);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bp .bp-cl-reply .bp-cl-msg-text {
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 599px) {
+  .bp .bp-cl-msg {
+    padding: 0.875rem;
+  }
+}

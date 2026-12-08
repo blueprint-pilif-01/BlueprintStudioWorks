@@ -16,7 +16,7 @@
     "dev": "vite",
     "prebuild": "npm run optimize:process-models && npm run generate:logo-geometry && npm run build:whereto && npm run build:vertical && npm run build:lucasvel && npm run sync:sites",
     "type-check": "node scripts/type-check.mjs",
-    "build": "npm run type-check && vite build",
+    "build": "npm run type-check && vite build && node scripts/render-public.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

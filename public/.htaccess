@@ -27,10 +27,16 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^client-sites/mamayah(?:/.*)?$ /client-sites/mamayah/index.html [L]
 
+RewriteCond %{REQUEST_FILENAME}/index.html -f
+RewriteRule ^([a-z0-9-]+(?:/[a-z0-9-]+)*)/?$ $1/index.html [END]
+
+# Public portfolio shares a directory with preview images.
+RewriteRule ^portfolio/?$ portfolio/index.html [END]
+
 # Blueprint application routes.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^(.*)$ /index.html [L]
+RewriteRule ^(.*)$ /app-shell.html [L]
 
 # Compression
 <IfModule mod_deflate.c>

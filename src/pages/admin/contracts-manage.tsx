@@ -1,339 +1,549 @@
-import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
-import { FileSignature, CheckCircle, Clock, XCircle, Download, PenLine, Plus, Copy, Send } from "lucide-react";
-import { api, getAuthHeaders } from "@/lib/api";
-import { DataTable } from "@/components/dashboard/data-table";
-import { StatCard } from "@/components/dashboard/stat-card";
-import { Drawer, DrawerSelect } from "@/components/dashboard/drawer";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { Link, useSearchParams } from "react-router-dom"
+import { Copy, Download, FilePlus2, Send } from "lucide-react"
+import { api } from "@/lib/api"
+import { contractPdfName, downloadFile } from "@/components/dashboard/download"
+import { clientLabel, errorText, fmtDateShort } from "@/components/dashboard/format"
+import {
+  Button,
+  ConfirmButton,
+  DataTable,
+  Empty,
+  Field,
+  LinkButton,
+  Loaded,
+  Mono,
+  Notice,
+  Page,
+  Panel,
+  Segmented,
+  Select,
+  Sheet,
+  Status,
+  TitleBlock,
+  copyText,
+  useFlash,
+  type Column,
+  type Tone,
+} from "@/components/dashboard/kit"
+import { usePulse } from "@/components/dashboard/pulse"
+import { useLoad, type LoadState } from "@/components/dashboard/use-load"
+import { ContractsTabs } from "./contracts-tabs"
 
 type Contract = {
-  id: number;
-  contract_number: string;
-  template_title: string;
-  client_name?: string;
-  client_email?: string;
-  package_name_ro?: string;
-  status: "pending" | "signed" | "disabled";
-  created_at: string;
-};
-
-type Client = { id: number; email: string; name: string | null };
-type Template = { id: number; title: string };
-type Pkg = { id: number; name_ro: string; price?: number };
-
-type StatusFilter = "all" | "pending" | "signed" | "disabled";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
-
-async function downloadAdminPdf(contractId: number, contractNumber: string) {
-  const res = await fetch(`${API_BASE}/api/contracts/${contractId}/pdf`, { headers: getAuthHeaders() });
-  if (!res.ok) throw new Error("Download failed");
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `contract-${contractNumber}.pdf`;
-  a.click();
-  URL.revokeObjectURL(url);
+  id: number
+  contract_number: string | null
+  template_title: string
+  client_id: number | null
+  client_name: string | null
+  client_email: string | null
+  package_name_ro: string | null
+  status: "pending" | "signed" | "disabled"
+  created_at: string
+  signed_at: string | null
 }
 
-function StatusChip({
-  active,
-  onClick,
-  label,
-  count,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-        active
-          ? "bg-[#0f1730] text-white dark:bg-white dark:text-gray-900"
-          : "bg-[#0f1730]/5 text-[#4b5567] hover:bg-[#0f1730]/10 hover:text-[#0f1730] dark:bg-white/5 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-200"
-      )}
-    >
-      {label}
-      <span
-        className={cn(
-          "min-w-[1.25rem] rounded-md px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums",
-          active ? "bg-white/20 dark:bg-black/10" : "bg-[#0f1730]/8 text-[#0f1730]/80 dark:bg-white/10 dark:text-gray-300"
-        )}
-      >
-        {count}
-      </span>
-    </button>
-  );
+type Client = { id: number; email: string; name: string | null }
+type Template = { id: number; title: string; nickname?: string | null }
+type Pkg = { id: number; name_ro: string }
+type ClientPackage = { id: number; status: string; package_id: number }
+type SignatureRow = { id: number; is_default: boolean; has_image: boolean }
+
+type Choices = {
+  clients: Client[]
+  templates: Template[]
+  packages: Pkg[]
+  /** null when the list of signatures could not be read: then nothing is said about it. */
+  hasSignature: boolean | null
+}
+
+type Filter = "toate" | "asteptare" | "semnate" | "retrase"
+
+const FILTER_STATUS: Record<Exclude<Filter, "toate">, Contract["status"]> = {
+  asteptare: "pending",
+  semnate: "signed",
+  retrase: "disabled",
+}
+
+const STATUS_VIEW: Record<Contract["status"], { tone: Tone; label: string }> = {
+  pending: { tone: "wait", label: "așteaptă semnătura" },
+  signed: { tone: "ok", label: "semnat" },
+  disabled: { tone: "neutral", label: "retras" },
+}
+
+function contractName(contract: Contract) {
+  return contract.contract_number ? `Contractul ${contract.contract_number}` : "Contractul"
 }
 
 export function AdminContractsManagePage() {
-  const [clients, setClients] = useState<Client[]>([]);
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [packages, setPackages] = useState<Pkg[]>([]);
-  const [selectedClient, setSelectedClient] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [contracts, setContracts] = useState<Contract[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingContracts, setLoadingContracts] = useState(false);
+  const pulse = usePulse()
+  const [params, setParams] = useSearchParams()
+  const panelOpen = params.get("nou") === "1"
+  const presetClient = params.get("client") || ""
 
-  // New-contract drawer
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [formClient, setFormClient] = useState("");
-  const [formPackage, setFormPackage] = useState("");
-  const [formTemplate, setFormTemplate] = useState("");
-  const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState("");
-  const [genResult, setGenResult] = useState<string>("");
-
-  useEffect(() => {
-    Promise.all([
-      api<{ clients: Client[] }>("/api/clients").then((r) => setClients(r.clients || [])),
-      api<{ templates: Template[] }>("/api/contracts/templates").then((r) => setTemplates(r.templates || [])),
-      api<{ packages: Pkg[] }>("/api/packages").then((r) => setPackages(r.packages || [])),
+  const contracts = useLoad(() => api<{ contracts: Contract[] }>("/api/contracts").then((result) => result.contracts || []))
+  const choices = useLoad<Choices>(async () => {
+    const [clients, templates, packages, signatures] = await Promise.all([
+      api<{ clients: Client[] }>("/api/clients").then((result) => result.clients || []),
+      api<{ templates: Template[] }>("/api/contracts/templates").then((result) => result.templates || []),
+      api<{ packages: Pkg[] }>("/api/packages").then((result) => result.packages || []),
+      api<{ signatures: SignatureRow[] }>("/api/contracts/signatures")
+        .then((result) => (result.signatures || []).some((signature) => signature.has_image))
+        .catch(() => null),
     ])
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
+    return { clients, templates, packages, hasSignature: signatures }
+  })
 
-  async function refreshContracts() {
-    setLoadingContracts(true);
-    const path = selectedClient === "all" ? "/api/contracts" : `/api/contracts?clientId=${selectedClient}`;
-    try {
-      const r = await api<{ contracts: Contract[] }>(path);
-      setContracts(r.contracts || []);
-    } catch {
-      setContracts([]);
-    } finally {
-      setLoadingContracts(false);
-    }
-  }
+  const [filter, setFilter] = useState<Filter>("toate")
+  const [clientFilter, setClientFilter] = useState("toti")
+  const [sent, setSent] = useState<{ number: string | null; signUrl: string } | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState<number | null>(null)
+  const [flash, showFlash] = useFlash()
+  const [copyNote, showCopyNote] = useFlash()
 
+  const all = contracts.data || []
+  const pending = all.filter((contract) => contract.status === "pending").length
+  const signed = all.filter((contract) => contract.status === "signed").length
+
+  const shown = all.filter((contract) => {
+    if (filter !== "toate" && contract.status !== FILTER_STATUS[filter]) return false
+    if (clientFilter !== "toti" && String(contract.client_id) !== clientFilter) return false
+    return true
+  })
+
+  // Clients that have at least one contract, for the filter.
+  const clientsWithContracts = Array.from(
+    new Map(
+      all
+        .filter((contract) => contract.client_id !== null)
+        .map((contract) => [contract.client_id as number, clientLabel(contract)])
+    )
+  ).sort((a, b) => a[1].localeCompare(b[1], "ro"))
+
+  // The panel's Escape and focus handling restarts whenever its onClose changes, so this one must stay the same function.
+  const paramsRef = useRef({ params, setParams })
   useEffect(() => {
-    refreshContracts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedClient]);
+    paramsRef.current = { params, setParams }
+  })
+  const closePanel = useCallback(() => {
+    const next = new URLSearchParams(paramsRef.current.params)
+    next.delete("nou")
+    next.delete("client")
+    paramsRef.current.setParams(next, { replace: true })
+  }, [])
 
-  const signed = contracts.filter((c) => c.status === "signed");
-  const pending = contracts.filter((c) => c.status === "pending");
-  const disabled = contracts.filter((c) => c.status === "disabled");
-
-  const counts: Record<StatusFilter, number> = {
-    all: contracts.length,
-    pending: pending.length,
-    signed: signed.length,
-    disabled: disabled.length,
-  };
-
-  const visibleContracts = useMemo(
-    () => (statusFilter === "all" ? contracts : contracts.filter((c) => c.status === statusFilter)),
-    [contracts, statusFilter]
-  );
-
-  function openDrawer() {
-    setGenError("");
-    setGenResult("");
-    setFormClient(selectedClient !== "all" ? selectedClient : clients[0] ? String(clients[0].id) : "");
-    setFormPackage(packages[0] ? String(packages[0].id) : "");
-    setFormTemplate(templates[0] ? String(templates[0].id) : "");
-    setDrawerOpen(true);
+  function openPanel() {
+    const next = new URLSearchParams(params)
+    next.set("nou", "1")
+    setParams(next)
   }
 
-  const canGenerate = !!formClient && !!formPackage && !!formTemplate;
-
-  async function handleGenerate() {
-    if (!canGenerate) return;
-    setGenerating(true);
-    setGenError("");
+  async function downloadPdf(contract: Contract) {
+    setActionError(null)
+    setDownloading(contract.id)
     try {
-      const res = await api<{ signUrl: string }>("/api/contracts/generate", {
-        method: "POST",
-        body: {
-          clientId: parseInt(formClient),
-          packageId: parseInt(formPackage),
-          templateId: parseInt(formTemplate),
-        },
-      });
-      setGenResult(res.signUrl);
-      setDrawerOpen(false);
-      await refreshContracts();
-    } catch (e) {
-      setGenError(e instanceof Error ? e.message : "Generarea a eșuat");
+      await downloadFile(`/api/contracts/${contract.id}/pdf`, contractPdfName(contract.contract_number, contract.id))
+    } catch (error) {
+      setActionError(errorText(error, "Nu am putut descărca PDF-ul. Încearcă din nou."))
     } finally {
-      setGenerating(false);
+      setDownloading(null)
     }
   }
 
-  const columns = useMemo(() => [
-    { key: "contract_number", label: "Contract #", render: (r: Contract) => <span className="font-medium text-gray-900 dark:text-gray-100">{r.contract_number}</span> },
-    { key: "client", label: "Client", render: (r: Contract) => <span className="text-sm">{r.client_name || r.client_email || "—"}</span> },
-    { key: "template_title", label: "Template", render: (r: Contract) => r.template_title },
-    { key: "package", label: "Package", render: (r: Contract) => r.package_name_ro || "—" },
+  async function withdraw(contract: Contract) {
+    setActionError(null)
+    try {
+      await api(`/api/contracts/${contract.id}/cancel`, { method: "POST" })
+      showFlash(`${contractName(contract)} a fost retras. Clientul nu îl mai poate semna.`)
+      contracts.reload()
+      pulse.reload()
+    } catch (error) {
+      setActionError(errorText(error, "Nu am putut retrage contractul. Încearcă din nou."))
+    }
+  }
+
+  const columns: Column<Contract>[] = [
     {
-      key: "status",
-      label: "Status",
-      render: (r: Contract) => {
-        const styles: Record<string, string> = {
-          signed: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400",
-          pending: "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400",
-          disabled: "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400",
-        };
-        const icons: Record<string, typeof CheckCircle> = { signed: CheckCircle, pending: Clock, disabled: XCircle };
-        const Icon = icons[r.status] || Clock;
-        return (
-          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${styles[r.status] || ""}`}>
-            <Icon className="h-3 w-3" /> {r.status}
-          </span>
-        );
-      },
+      key: "numar",
+      header: "Număr",
+      cell: (contract) => (
+        <span className="bp-ctr-cell">
+          <Mono className="font-semibold">{contract.contract_number || `#${contract.id}`}</Mono>
+          <span className="bp-note">{contract.template_title}</span>
+        </span>
+      ),
     },
-    { key: "date", label: "Date", render: (r: Contract) => <span className="text-xs text-gray-400 dark:text-gray-500">{new Date(r.created_at).toLocaleDateString()}</span> },
     {
-      key: "actions",
-      label: "",
-      render: (r: Contract) =>
-        r.status === "signed" ? (
-          <button
-            type="button"
-            onClick={() => downloadAdminPdf(r.id, r.contract_number).catch(console.error)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline"
-          >
-            <Download className="h-3.5 w-3.5" /> PDF
-          </button>
+      key: "client",
+      header: "Client",
+      cell: (contract) =>
+        contract.client_id ? (
+          <Link to={`/admin/clients/${contract.client_id}?tab=contracte`} className="bp-link">
+            {clientLabel(contract)}
+          </Link>
+        ) : (
+          <span className="bp-ink-3">client șters</span>
+        ),
+    },
+    {
+      key: "pachet",
+      header: "Pachet",
+      cell: (contract) => contract.package_name_ro || <span className="bp-ink-3">fără pachet</span>,
+    },
+    {
+      key: "stare",
+      header: "Stare",
+      cell: (contract) => <Status tone={STATUS_VIEW[contract.status].tone}>{STATUS_VIEW[contract.status].label}</Status>,
+    },
+    {
+      key: "trimis",
+      header: "Trimis",
+      align: "num",
+      cell: (contract) => fmtDateShort(contract.created_at),
+    },
+    {
+      key: "semnat",
+      header: "Semnat",
+      align: "num",
+      cell: (contract) => (contract.signed_at ? fmtDateShort(contract.signed_at) : "—"),
+    },
+    {
+      key: "actiuni",
+      header: "",
+      align: "end",
+      bare: true,
+      cell: (contract) =>
+        contract.status === "signed" ? (
+          <Button size="sm" icon={Download} loading={downloading === contract.id} onClick={() => downloadPdf(contract)} aria-label={`Descarcă PDF-ul pentru ${contractName(contract).toLowerCase()}`}>
+            PDF
+          </Button>
+        ) : contract.status === "pending" ? (
+          <ConfirmButton label="Retrage" confirmLabel="Da, retrage" question="Retragi contractul?" onConfirm={() => withdraw(contract)} />
         ) : null,
     },
-  ], []);
+  ]
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Contracts</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Generează, urmărește și descarcă contractele clienților.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/admin/contracts/signature">
-            <Button variant="ghost" size="sm" className="gap-1.5">
-              <PenLine className="h-3.5 w-3.5" /> Provider signature
-            </Button>
-          </Link>
-          <Button variant="primary" size="sm" className="gap-1.5" onClick={openDrawer} disabled={loading}>
-            <Plus className="h-4 w-4" /> Contract nou
+    <Page>
+      <TitleBlock
+        code="A-04"
+        title="Contracte"
+        subtitle="Trimite un contract la semnat, vezi cine a semnat și descarcă exemplarul semnat."
+        cells={[
+          { label: "În așteptare", value: contracts.data ? pending : "—", tone: pending > 0 ? "wait" : undefined },
+          { label: "Semnate", value: contracts.data ? signed : "—" },
+        ]}
+        actions={
+          <Button variant="primary" icon={FilePlus2} onClick={openPanel}>
+            Contract nou
           </Button>
-        </div>
-      </div>
+        }
+      />
+      <ContractsTabs />
 
-      {genResult && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-900/20 dark:text-emerald-300">
-          <span className="min-w-0 break-all">Contract generat. Link de semnare trimis clientului.</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(genResult)}
-              className="inline-flex items-center gap-1 rounded-lg bg-white/70 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-white dark:bg-white/10 dark:text-emerald-300"
-            >
-              <Copy className="h-3.5 w-3.5" /> Copiază link
-            </button>
-            <button type="button" onClick={() => setGenResult("")} className="text-emerald-700/70 hover:text-emerald-700 dark:text-emerald-300/70">
-              <XCircle className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard title="Total Contracts" value={contracts.length} icon={FileSignature} variant="primary" />
-        <StatCard title="Signed" value={signed.length} icon={CheckCircle} variant="green" />
-        <StatCard title="Pending" value={pending.length} icon={Clock} variant="secondary" />
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <StatusChip active={statusFilter === "all"} onClick={() => setStatusFilter("all")} label="Toate" count={counts.all} />
-          <StatusChip active={statusFilter === "pending"} onClick={() => setStatusFilter("pending")} label="Pending" count={counts.pending} />
-          <StatusChip active={statusFilter === "signed"} onClick={() => setStatusFilter("signed")} label="Signed" count={counts.signed} />
-          <StatusChip active={statusFilter === "disabled"} onClick={() => setStatusFilter("disabled")} label="Disabled" count={counts.disabled} />
-        </div>
-        <select
-          value={selectedClient}
-          onChange={(e) => setSelectedClient(e.target.value)}
-          className="h-9 shrink-0 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 text-sm text-gray-900 dark:text-gray-100"
+      {sent && (
+        <Notice
+          tone="ok"
+          title={sent.number ? `Contractul ${sent.number} a plecat spre client` : "Contractul a plecat spre client"}
+          action={
+            <span className="bp-actions">
+              <Button
+                size="sm"
+                icon={Copy}
+                onClick={async () => {
+                  const ok = await copyText(sent.signUrl)
+                  showCopyNote(ok ? "Linkul de semnare a fost copiat." : "Linkul nu a putut fi copiat de aici. Clientul îl are în e-mail și în contul lui.")
+                }}
+              >
+                Copiază linkul de semnare
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSent(null)}>
+                Am înțeles
+              </Button>
+            </span>
+          }
         >
-          <option value="all">All clients</option>
-          {clients.map((c) => (
-            <option key={c.id} value={c.id}>{c.name || c.email}</option>
-          ))}
-        </select>
-      </div>
-
-      {loading || loadingContracts ? (
-        <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
-      ) : visibleContracts.length > 0 ? (
-        <DataTable columns={columns} data={visibleContracts} keyExtractor={(r) => r.id} emptyMessage="No contracts found." />
-      ) : (
-        <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-12 text-center shadow-sm">
-          <FileSignature className="mx-auto h-8 w-8 text-gray-300 dark:text-gray-600" />
-          <p className="mt-3 text-sm font-medium text-gray-600 dark:text-gray-300">
-            {contracts.length === 0 ? "Niciun contract încă." : "Niciun contract pentru acest filtru."}
-          </p>
-          <p className="mt-1 text-sm text-gray-400 dark:text-gray-500">
-            {contracts.length === 0 ? "Generează primul contract cu butonul de sus." : "Schimbă filtrul de status sau clientul."}
-          </p>
-        </div>
+          {copyNote || "Clientul a primit linkul de semnare pe e-mail și îl găsește și în contul lui, la Contracte."}
+        </Notice>
       )}
 
-      <Drawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        title="Contract nou"
-        description="Alege clientul, pachetul și șablonul. Linkul de semnare e trimis automat pe email."
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setDrawerOpen(false)}>
-              Anulează
-            </Button>
-            <Button variant="primary" size="sm" className="gap-1.5" disabled={!canGenerate || generating} onClick={handleGenerate}>
-              <Send className="h-4 w-4" /> {generating ? "Se generează..." : "Generează & trimite"}
-            </Button>
-          </div>
+      <Sheet
+        title="Contracte"
+        count={contracts.data ? shown.length : undefined}
+        flush
+        actions={
+          <Segmented<Filter>
+            label="Arată"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { id: "toate", label: "Toate" },
+              { id: "asteptare", label: "În așteptare" },
+              { id: "semnate", label: "Semnate" },
+              { id: "retrase", label: "Retrase" },
+            ]}
+          />
         }
       >
-        <DrawerSelect
-          label="Client"
-          value={formClient}
-          onChange={setFormClient}
-          placeholder={clients.length === 0 ? "Niciun client" : "Selectează client"}
-          options={clients.map((c) => ({ value: String(c.id), label: c.name || c.email }))}
+        {clientsWithContracts.length > 1 && (
+          <div className="bp-ctr-filters">
+            <Field label="Client">
+              {(control) => (
+                <Select {...control} value={clientFilter} onChange={(event) => setClientFilter(event.target.value)}>
+                  <option value="toti">Toți clienții</option>
+                  {clientsWithContracts.map(([id, label]) => (
+                    <option key={id} value={String(id)}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </div>
+        )}
+        {(actionError || flash) && (
+          <div className="bp-ctr-inline-notice">
+            {actionError ? <Notice tone="bad">{actionError}</Notice> : <Notice tone="ok">{flash}</Notice>}
+          </div>
+        )}
+        <Loaded state={contracts} rows={5}>
+          {() =>
+            shown.length === 0 ? (
+              all.length === 0 ? (
+                <Empty
+                  title="Niciun contract încă"
+                  action={
+                    <Button size="sm" variant="primary" icon={FilePlus2} onClick={openPanel}>
+                      Contract nou
+                    </Button>
+                  }
+                >
+                  Alegi clientul, pachetul și șablonul, iar clientul primește pe e-mail linkul de semnare. Aici vezi apoi cine a semnat și cine nu.
+                </Empty>
+              ) : (
+                <Empty title="Niciun contract nu se potrivește">Schimbă filtrul de sus sau alege „Toți clienții” ca să vezi din nou toate contractele.</Empty>
+              )
+            ) : (
+              <DataTable caption="Contracte" columns={columns} rows={shown} rowKey={(contract) => contract.id} />
+            )
+          }
+        </Loaded>
+      </Sheet>
+
+      <p className="bp-note">
+        Un contract retras nu mai poate fi semnat, iar pachetul legat de el nu mai așteaptă semnătura. Contractele semnate nu se pot retrage.
+      </p>
+
+      {panelOpen && (
+        <NewContractPanel
+          choices={choices}
+          presetClient={presetClient}
+          onClose={closePanel}
+          onSent={(result) => {
+            setSent(result)
+            setActionError(null)
+            closePanel()
+            contracts.reload()
+            pulse.reload()
+          }}
         />
-        <DrawerSelect
-          label="Pachet"
-          value={formPackage}
-          onChange={setFormPackage}
-          placeholder={packages.length === 0 ? "Niciun pachet" : "Selectează pachet"}
-          options={packages.map((p) => ({ value: String(p.id), label: p.name_ro }))}
-        />
-        <DrawerSelect
-          label="Șablon contract"
-          value={formTemplate}
-          onChange={setFormTemplate}
-          placeholder={templates.length === 0 ? "Niciun șablon" : "Selectează șablon"}
-          options={templates.map((t) => ({ value: String(t.id), label: t.title }))}
-        />
-        {genError && <p className="text-sm text-red-600 dark:text-red-400">{genError}</p>}
-        <p className="text-xs text-gray-400 dark:text-gray-500">
-          Contractele sunt numerotate automat (ex. 2026-0001).
-        </p>
-      </Drawer>
-    </motion.div>
-  );
+      )}
+    </Page>
+  )
+}
+
+function NewContractPanel({
+  choices,
+  presetClient,
+  onClose,
+  onSent,
+}: {
+  choices: LoadState<Choices>
+  presetClient: string
+  onClose: () => void
+  onSent: (result: { number: string | null; signUrl: string }) => void
+}) {
+  const clients = choices.data?.clients || []
+  const templates = choices.data?.templates || []
+  const packages = choices.data?.packages || []
+
+  // Only what the person picked is kept; until then the address (?client=) or the only template decides.
+  const [clientChoice, setClientChoice] = useState<string | null>(null)
+  const [packageId, setPackageId] = useState("")
+  const [templateChoice, setTemplateChoice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const clientId = clientChoice ?? (clients.some((client) => String(client.id) === presetClient) ? presetClient : "")
+  const templateId = templateChoice ?? (templates.length === 1 ? String(templates[0].id) : "")
+
+  const clientPackages = useLoad<ClientPackage[] | null>(
+    () => (clientId ? api<{ packages: ClientPackage[] }>(`/api/clients/${clientId}/packages`).then((result) => result.packages || []) : Promise.resolve(null)),
+    [clientId]
+  )
+  const packagesKnown = Boolean(clientId) && !clientPackages.loading && clientPackages.data !== null
+  const waitingIds = new Set(
+    packagesKnown ? (clientPackages.data || []).filter((entry) => entry.status === "pending_signature").map((entry) => String(entry.package_id)) : []
+  )
+  const waitingPackages = packages.filter((pkg) => waitingIds.has(String(pkg.id)))
+  const otherPackages = packages.filter((pkg) => !waitingIds.has(String(pkg.id)))
+
+  const canSend = Boolean(clientId && packageId && templateId)
+
+  async function send(event: FormEvent) {
+    event.preventDefault()
+    if (!canSend || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await api<{ signUrl: string; invite?: { contract_number?: string | null } }>("/api/contracts/generate", {
+        method: "POST",
+        body: {
+          clientId: Number.parseInt(clientId, 10),
+          packageId: Number.parseInt(packageId, 10),
+          templateId: Number.parseInt(templateId, 10),
+        },
+      })
+      onSent({ number: result.invite?.contract_number || null, signUrl: result.signUrl })
+    } catch (err) {
+      setError(errorText(err, "Contractul nu a putut fi generat. Încearcă din nou."))
+      setBusy(false)
+    }
+  }
+
+  const formId = "contract-nou"
+
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title="Contract nou"
+      description="Alege clientul, pachetul și șablonul. Clientul primește pe e-mail linkul de semnare."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Renunță
+          </Button>
+          <Button type="submit" form={formId} variant="primary" icon={Send} loading={busy} disabled={!canSend}>
+            Generează și trimite
+          </Button>
+        </>
+      }
+    >
+      <Loaded state={choices} rows={3} padded>
+        {(data) => (
+          <form id={formId} className="bp-form" onSubmit={send}>
+            {data.clients.length === 0 && (
+              <Notice
+                tone="wait"
+                title="Nu ai niciun client încă"
+                action={
+                  <LinkButton to="/admin/clients?invita=1" size="sm">
+                    Invită un client
+                  </LinkButton>
+                }
+              >
+                Un contract se trimite unui client care are deja cont.
+              </Notice>
+            )}
+            {data.templates.length === 0 && (
+              <Notice
+                tone="wait"
+                title="Nu ai niciun șablon de contract"
+                action={
+                  <LinkButton to="/admin/contracts/templates/new" size="sm">
+                    Fă un șablon
+                  </LinkButton>
+                }
+              >
+                Șablonul este textul contractului. Fără el nu ai ce trimite.
+              </Notice>
+            )}
+            {data.hasSignature === false && (
+              <Notice
+                tone="wait"
+                title="Nu ai salvat semnătura ta"
+                action={
+                  <LinkButton to="/admin/contracts/signature" size="sm">
+                    Adaugă semnătura
+                  </LinkButton>
+                }
+              >
+                Poți trimite contractul, dar exemplarul semnat va purta doar semnătura clientului.
+              </Notice>
+            )}
+
+            <Field label="Client">
+              {(control) => (
+                <Select {...control} value={clientId} onChange={(event) => setClientChoice(event.target.value)} required>
+                  <option value="">Alege clientul</option>
+                  {data.clients.map((client) => (
+                    <option key={client.id} value={String(client.id)}>
+                      {client.name ? `${client.name} (${client.email})` : client.email}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            <Field
+              label="Pachet"
+              hint={
+                packagesKnown && packageId && !waitingIds.has(packageId)
+                  ? "Pachetul acesta nu este atribuit clientului, așa că semnarea contractului nu îl pornește. Îl atribui din pagina clientului, apoi trimiți contractul."
+                  : "Dacă pachetul este atribuit clientului și așteaptă semnătura, semnarea contractului îl pornește."
+              }
+            >
+              {(control) => (
+                <Select {...control} value={packageId} onChange={(event) => setPackageId(event.target.value)} required>
+                  <option value="">Alege pachetul</option>
+                  {waitingPackages.length > 0 ? (
+                    <>
+                      <optgroup label="Atribuite clientului, de semnat">
+                        {waitingPackages.map((pkg) => (
+                          <option key={pkg.id} value={String(pkg.id)}>
+                            {pkg.name_ro}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Celelalte pachete">
+                        {otherPackages.map((pkg) => (
+                          <option key={pkg.id} value={String(pkg.id)}>
+                            {pkg.name_ro}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </>
+                  ) : (
+                    data.packages.map((pkg) => (
+                      <option key={pkg.id} value={String(pkg.id)}>
+                        {pkg.name_ro}
+                      </option>
+                    ))
+                  )}
+                </Select>
+              )}
+            </Field>
+
+            <Field label="Șablon de contract">
+              {(control) => (
+                <Select {...control} value={templateId} onChange={(event) => setTemplateChoice(event.target.value)} required>
+                  <option value="">Alege șablonul</option>
+                  {data.templates.map((template) => (
+                    <option key={template.id} value={String(template.id)}>
+                      {template.nickname ? `${template.title} (${template.nickname})` : template.title}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            {error && <Notice tone="bad">{error}</Notice>}
+            <p className="bp-note">Numărul contractului se dă singur, în ordine.</p>
+          </form>
+        )}
+      </Loaded>
+    </Panel>
+  )
 }

@@ -5,6 +5,7 @@
 
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const { Pool } = require('pg');
+const { migrateMonitor, TABLE_NAMES: MONITOR_TABLES } = require('../lib/monitor/schema');
 
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
@@ -412,6 +413,11 @@ async function migrate() {
       )
     `);
     console.log('  password_resets');
+
+    // 19. Monitoring hub (sites, their state, incidents, alerts sent, settings).
+    // Additive; the statements live in lib/monitor/schema.js. See docs/monitoring.md.
+    await migrateMonitor(client);
+    console.log(`  ${MONITOR_TABLES.join(', ')}`);
 
     // Indexes
     const indexes = [

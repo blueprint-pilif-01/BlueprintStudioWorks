@@ -1,189 +1,312 @@
-import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { SignaturePad } from "@/components/dashboard/signature-pad";
-import { ContractContentPreview } from "@/components/dashboard/contract-content-preview";
-import { api, getAuthHeaders } from "@/lib/api";
-import { mergeContractContent } from "@/lib/contract-content";
+import { useId, useState, type FormEvent } from "react"
+import { Link, useParams } from "react-router-dom"
+import { Download, FileSignature } from "lucide-react"
+import { api, ApiError } from "@/lib/api"
+import { mergeContractContent } from "@/lib/contract-content"
+import { ContractContentPreview } from "@/components/dashboard/contract-content-preview"
+import { contractPdfName, downloadFile } from "@/components/dashboard/download"
+import { errorText, fmtDateTime } from "@/components/dashboard/format"
+import { Button, Field, Input, LinkButton, Loaded, Notice, Page, Sheet, TitleBlock } from "@/components/dashboard/kit"
+import { usePulse } from "@/components/dashboard/pulse"
+import { SignaturePad } from "@/components/dashboard/signature-pad"
+import { useLoad } from "@/components/dashboard/use-load"
 
-type ContractData = {
-  contract: {
-    id: number;
-    contract_number: string;
-    title: string;
-    raw_text: string;
-    rendered_preview?: string;
-    fields: { key: string; name?: string; label?: string; type?: string }[];
-    client_name?: string;
-    client_email?: string;
-    already_signed: boolean;
-    signed_at?: string;
-  };
-};
+type ContractDetail = {
+  id: number
+  contract_number: string | null
+  title: string
+  raw_text: string
+  fields: { key?: string; name?: string; label?: string; type?: string }[] | null
+  client_name?: string | null
+  client_email?: string | null
+  already_signed: boolean
+  signed_at?: string | null
+}
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+/** Either the contract, or the reason it cannot be opened any more (withdrawn or removed). */
+type Opened = { contract: ContractDetail; gone?: undefined } | { gone: string; contract?: undefined }
 
-async function downloadPdf(contractId: number, contractNumber: string) {
-  const res = await fetch(`${API_BASE}/api/portal/contracts/${contractId}/pdf`, { headers: getAuthHeaders() });
-  if (!res.ok) throw new Error("Download failed");
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `contract-${contractNumber}.pdf`;
-  a.click();
-  URL.revokeObjectURL(url);
+type ContractField = { key: string; label: string; type: string }
+
+const BACK = { to: "/dashboard/contracts", label: "Contracte" }
+const INPUT_TYPES = new Set(["text", "email", "tel", "date", "number"])
+
+function fieldsOf(contract: ContractDetail): ContractField[] {
+  return (contract.fields || []).flatMap((field) => {
+    const key = field.key || field.name
+    return key ? [{ key, label: field.label || field.name || key, type: INPUT_TYPES.has(field.type || "") ? (field.type as string) : "text" }] : []
+  })
 }
 
 export function DashboardContractSignPage() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const [data, setData] = useState<ContractData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [filledFields, setFilledFields] = useState<Record<string, string>>({});
-  const [signature, setSignature] = useState("");
-  const [electronicConsent, setElectronicConsent] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const { id } = useParams<{ id: string }>()
+  const pulse = usePulse()
+  const signatureLabelId = useId()
 
-  useEffect(() => {
-    if (!id) return;
-    api<ContractData>(`/api/portal/contracts/${id}`).then((r) => {
-      setData(r);
-      const init: Record<string, string> = {};
-      r.contract.fields?.forEach((f) => {
-        const key = f.key || f.name;
-        if (key === "client_name") init[key] = r.contract.client_name || "";
-        if (key === "client_email") init[key] = r.contract.client_email || "";
-      });
-      setFilledFields(init);
-    }).catch(console.error).finally(() => setLoading(false));
-  }, [id]);
+  const state = useLoad<Opened>(async () => {
+    try {
+      const result = await api<{ contract: ContractDetail }>(`/api/portal/contracts/${id}`)
+      return { contract: result.contract }
+    } catch (error) {
+      // A withdrawn or missing contract is an answer, not a failure worth retrying.
+      if (error instanceof ApiError && (error.status === 400 || error.status === 404)) return { gone: errorText(error) }
+      throw error
+    }
+  }, [id])
 
-  const previewContent = useMemo(() => {
-    if (!data) return "";
-    return mergeContractContent(data.contract.raw_text, filledFields, {
-      name: data.contract.client_name,
-      email: data.contract.client_email,
-    });
-  }, [data, filledFields]);
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [signature, setSignature] = useState("")
+  const [consent, setConsent] = useState(false)
+  const [problems, setProblems] = useState<{ signature?: string; consent?: string }>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  const [signing, setSigning] = useState(false)
+  const [justSigned, setJustSigned] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!id || !signature) { setError("Te rugăm să desenezi semnătura"); return; }
-    if (!electronicConsent) { setError("Trebuie să accepți semnarea electronică pentru a continua"); return; }
-    setSubmitting(true);
-    setError("");
+  const opened = state.data
+
+  if (!opened) {
+    return (
+      <Page>
+        <TitleBlock code="C-04" title="Contract" back={BACK} />
+        <Sheet flush>
+          <Loaded state={state} rows={5}>
+            {() => null}
+          </Loaded>
+        </Sheet>
+      </Page>
+    )
+  }
+
+  if (opened.gone !== undefined) {
+    return (
+      <Page>
+        <TitleBlock code="C-04" title="Contract" back={BACK} />
+        <Notice
+          tone="wait"
+          title="Acest contract nu mai poate fi deschis"
+          action={
+            <LinkButton to="/dashboard/contracts" size="sm">
+              Înapoi la contracte
+            </LinkButton>
+          }
+        >
+          {opened.gone} Dacă ai nelămuriri, scrie-ne din pagina Mesaje.
+        </Notice>
+      </Page>
+    )
+  }
+
+  const contract = opened.contract
+
+  if (contract.already_signed || justSigned) {
+    const downloadPdf = async () => {
+      setDownloading(true)
+      setDownloadError(null)
+      try {
+        await downloadFile(`/api/portal/contracts/${contract.id}/pdf`, contractPdfName(contract.contract_number, contract.id))
+      } catch (error) {
+        setDownloadError(errorText(error, "Nu am putut descărca contractul. Încearcă din nou."))
+      } finally {
+        setDownloading(false)
+      }
+    }
+    return (
+      <Page>
+        <TitleBlock
+          code="C-04"
+          title={contract.title}
+          back={BACK}
+          cells={[
+            { label: "Număr", value: contract.contract_number || "—" },
+            { label: "Stare", value: "Semnat", tone: "ok" },
+            { label: "Semnat la", value: fmtDateTime(contract.signed_at) },
+          ]}
+        />
+        <Sheet title="Contract semnat">
+          <div className="bp-form">
+            <Notice tone="ok" title={justSigned ? "Mulțumim, contractul este semnat" : "Acest contract este semnat"}>
+              Îl poți descărca oricând ca PDF, de aici sau din pagina Contracte. Nu mai ai nimic de făcut pentru el.
+            </Notice>
+            {downloadError && <Notice tone="bad">{downloadError}</Notice>}
+            <div className="bp-actions">
+              <Button variant="primary" icon={Download} loading={downloading} onClick={downloadPdf}>
+                Descarcă PDF
+              </Button>
+              <LinkButton to="/dashboard/contracts">Înapoi la contracte</LinkButton>
+            </div>
+          </div>
+        </Sheet>
+      </Page>
+    )
+  }
+
+  const fields = fieldsOf(contract)
+  const values: Record<string, string> = {}
+  for (const field of fields) {
+    if (field.key === "client_name") values[field.key] = contract.client_name || ""
+    if (field.key === "client_email") values[field.key] = contract.client_email || ""
+  }
+  Object.assign(values, edits)
+
+  // In the text, a field not filled in yet shows as a blank line, never as its code.
+  const shown: Record<string, string> = { ...values }
+  for (const field of fields) {
+    if (!(shown[field.key] || "").trim()) shown[field.key] = "__________"
+  }
+  const preview = mergeContractContent(contract.raw_text, shown, {
+    name: contract.client_name || undefined,
+    email: contract.client_email || undefined,
+  })
+  const emptyFields = fields.filter((field) => !(values[field.key] || "").trim())
+  const signStep = fields.length > 0 ? 3 : 2
+
+  async function sign(event: FormEvent) {
+    event.preventDefault()
+    const found = {
+      signature: signature ? undefined : "Desenează semnătura în chenarul de mai sus.",
+      consent: consent ? undefined : "Bifează acordul ca să poți semna.",
+    }
+    setProblems(found)
+    if (found.signature || found.consent) return
+
+    setSigning(true)
+    setFailure(null)
     try {
       await api(`/api/portal/contracts/${id}/sign`, {
         method: "POST",
-        body: { filled_fields: filledFields, signature_data: signature, electronic_consent: true },
-      });
-      navigate("/dashboard/contracts");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Signing failed");
-    } finally { setSubmitting(false); }
+        body: { filled_fields: values, signature_data: signature, electronic_consent: true },
+      })
+      setJustSigned(true)
+      pulse.reload()
+      state.reload()
+    } catch (error) {
+      // Signed meanwhile (another tab, a double press): show the signed contract instead of an error.
+      if (error instanceof ApiError && error.message === "Contract already signed") state.reload()
+      else setFailure(errorText(error, "Încearcă din nou peste puțin."))
+    } finally {
+      setSigning(false)
+    }
   }
-
-  if (loading) return <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>;
-  if (!data) return <div className="text-gray-500 dark:text-gray-400">Contract not found.</div>;
-
-  if (data.contract.already_signed) {
-    return (
-      <div className="max-w-xl mx-auto rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-8 text-center shadow-sm">
-        <CheckCircle className="h-12 w-12 text-emerald-500 dark:text-emerald-400 mx-auto mb-3" />
-        <p className="text-gray-700 dark:text-gray-300 font-medium">Contract {data.contract.contract_number} already signed.</p>
-        {data.contract.signed_at && (
-          <p className="text-xs text-gray-400 mt-1">{new Date(data.contract.signed_at).toLocaleString()}</p>
-        )}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-5">
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={() => downloadPdf(data.contract.id, data.contract.contract_number).catch(console.error)}
-          >
-            <Download className="h-3.5 w-3.5 mr-1" /> Download PDF
-          </Button>
-          <Link to="/dashboard/contracts" className="text-sm text-primary-600 dark:text-primary-400 hover:underline">Back to contracts</Link>
-        </div>
-      </div>
-    );
-  }
-
-  const { contract } = data;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-2xl mx-auto space-y-5">
-      <Link to="/dashboard/contracts" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-300">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Link>
+    <Page>
+      <TitleBlock
+        code="C-04"
+        title={contract.title}
+        subtitle={
+          fields.length > 0
+            ? "Citește contractul, completează datele cerute și semnează. Durează câteva minute."
+            : "Citește contractul și semnează. Durează câteva minute."
+        }
+        back={BACK}
+        cells={[
+          { label: "Număr", value: contract.contract_number || "—" },
+          { label: "Stare", value: "De semnat", tone: "wait" },
+        ]}
+      />
 
-      <div className="rounded-2xl border border-white/55 bg-white/72 p-6 shadow-[0_8px_32px_rgba(15,23,48,0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
-        <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">{contract.title}</h1>
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Contract {contract.contract_number}</p>
+      <form onSubmit={sign} noValidate className="bp-cols bp-cols--main-side">
+        <Sheet
+          title="1. Citește contractul"
+          flush
+          footer={
+            <p className="bp-note">
+              Derulează în chenar ca să citești tot.{fields.length > 0 ? " Datele pe care le completezi apar direct în text." : ""}
+            </p>
+          }
+        >
+          <div className="bp-cl-paper" tabIndex={0} role="region" aria-label="Textul contractului" data-lenis-prevent>
+            <ContractContentPreview content={preview} />
+          </div>
+        </Sheet>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          {contract.fields?.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Fill in details</h2>
-              {contract.fields.map((f) => {
-                const key = f.key || f.name;
-                if (!key) return null;
-                return (
-                  <div key={key}>
-                    <Label htmlFor={key} className="text-xs">{f.label || f.name || key}</Label>
-                    <Input
-                      id={key}
-                      value={filledFields[key] ?? ""}
-                      onChange={(e) => setFilledFields((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="mt-1 !bg-gray-50 dark:!bg-gray-700 !border-gray-200 dark:!border-gray-600"
-                    />
-                  </div>
-                );
-              })}
-            </div>
+        <div className="bp-stack">
+          {fields.length > 0 && (
+            <Sheet title="2. Completează datele">
+              <div className="bp-form">
+                {fields.map((field) => (
+                  <Field key={field.key} label={field.label}>
+                    {(control) => (
+                      <Input
+                        {...control}
+                        type={field.type}
+                        value={values[field.key] ?? ""}
+                        onChange={(event) => setEdits((previous) => ({ ...previous, [field.key]: event.target.value }))}
+                      />
+                    )}
+                  </Field>
+                ))}
+              </div>
+            </Sheet>
           )}
 
-          <div>
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Contract preview</h2>
-            <div className="rounded-xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 p-4 max-h-72 overflow-y-auto">
-              <ContractContentPreview content={previewContent} />
+          <Sheet title={`${signStep}. Semnează`}>
+            <div className="bp-form">
+              <div className="bp-field" role="group" aria-labelledby={signatureLabelId}>
+                <span id={signatureLabelId} className="bp-field-label">
+                  Semnătura ta
+                </span>
+                <SignaturePad
+                  onCapture={(dataUrl) => {
+                    setSignature(dataUrl)
+                    setProblems((previous) => ({ ...previous, signature: undefined }))
+                  }}
+                />
+                <span className="bp-field-hint">Semnează cu degetul sau cu mouse-ul, ca pe hârtie.</span>
+                {problems.signature && (
+                  <span className="bp-field-error" role="alert">
+                    {problems.signature}
+                  </span>
+                )}
+              </div>
+
+              <div className="bp-field">
+                <label className="bp-check">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(event) => {
+                      setConsent(event.target.checked)
+                      setProblems((previous) => ({ ...previous, consent: undefined }))
+                    }}
+                  />
+                  <span>
+                    Declar că am citit contractul și accept semnarea electronică, conform{" "}
+                    <Link to="/terms#semnatura-electronica" target="_blank" rel="noopener noreferrer" className="bp-link">
+                      Termenilor și Condițiilor
+                    </Link>
+                    .
+                  </span>
+                </label>
+                {problems.consent && (
+                  <span className="bp-field-error" role="alert">
+                    {problems.consent}
+                  </span>
+                )}
+              </div>
+
+              {emptyFields.length > 0 && (
+                <Notice tone="wait" title="Ai lăsat date necompletate">
+                  {emptyFields.map((field) => field.label).join(", ")}. În contract, locul lor rămâne gol.
+                </Notice>
+              )}
+
+              {failure && (
+                <Notice tone="bad" title="Contractul nu a fost semnat">
+                  {failure} Ce ai completat și semnătura au rămas pe pagină. Dacă se repetă, scrie-ne din pagina Mesaje.
+                </Notice>
+              )}
+
+              <Button type="submit" variant="primary" block icon={FileSignature} loading={signing}>
+                Semnează contractul
+              </Button>
+              <p className="bp-note">După semnare contractul nu mai poate fi schimbat. Îl poți descărca oricând ca PDF.</p>
             </div>
-          </div>
-
-          <div>
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Your signature</h2>
-            <SignaturePad onCapture={setSignature} />
-          </div>
-
-          <label className="flex items-start gap-3 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50/80 dark:bg-gray-800/50 p-4 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={electronicConsent}
-              onChange={(e) => setElectronicConsent(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500"
-            />
-            <span className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-              Declar că am citit contractul și accept semnarea electronică, conform{" "}
-              <Link to="/terms#semnatura-electronica" target="_blank" className="text-primary-600 dark:text-primary-400 underline underline-offset-2">
-                Termenilor și Condițiilor
-              </Link>
-              .
-            </span>
-          </label>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <Button type="submit" variant="primary" className="w-full" disabled={submitting || !signature || !electronicConsent}>
-            {submitting ? "Signing..." : "Sign contract"}
-          </Button>
-        </form>
-      </div>
-    </motion.div>
-  );
+          </Sheet>
+        </div>
+      </form>
+    </Page>
+  )
 }

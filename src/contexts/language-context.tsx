@@ -27,22 +27,24 @@ const getInitialLanguage = (): Language => {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(getInitialLanguage)
+  const [language, setLanguageState] = useState<Language>("en")
+  useEffect(() => { setLanguageState(getInitialLanguage()) }, [])
 
   useEffect(() => {
     if (typeof window === "undefined") {
       return
     }
-    window.localStorage.setItem(STORAGE_KEY, language)
+    if (window.localStorage.getItem(STORAGE_KEY) === null) window.localStorage.setItem(STORAGE_KEY, language)
   }, [language])
 
   const setLanguage = useCallback((nextLanguage: Language) => {
+    window.localStorage.setItem(STORAGE_KEY, nextLanguage)
     setLanguageState(nextLanguage)
   }, [])
 
   const toggleLanguage = useCallback(() => {
-    setLanguageState(prev => (prev === "ro" ? "en" : "ro"))
-  }, [])
+    setLanguage(language === "ro" ? "en" : "ro")
+  }, [language, setLanguage])
 
   const translate = useCallback(<T,>(translations: TranslationRecord<T>) => {
     return translations[language]

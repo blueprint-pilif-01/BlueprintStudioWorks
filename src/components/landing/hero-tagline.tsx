@@ -23,14 +23,14 @@ export function HeroTagline() {
       transition={{ duration: 1, delay: visible ? 0.4 : 0, ease }}
       aria-hidden={!visible}
     >
-      <p className="hero-tagline mx-auto w-full max-w-[720px] text-center font-display font-normal leading-[1.35] tracking-[-0.02em] text-[#0b1020] [font-size:clamp(1.05rem,2.6vw,1.6rem)]">
+      <h1 className="hero-tagline mx-auto w-full max-w-[720px] text-center font-display font-normal leading-[1.35] tracking-[-0.02em] text-[#0b1020] [font-size:clamp(1.05rem,2.6vw,1.6rem)]">
         <span className="block">
           A web studio that takes your idea
         </span>
         <span className="mt-0.5 block md:mt-1">
           from first sketch to a site that <Accent>ships</Accent>.
         </span>
-      </p>
+      </h1>
     </motion.div>
   )
 }

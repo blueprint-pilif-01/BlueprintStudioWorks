@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import 'lenis/dist/lenis.css'
 import App from './App.tsx'
@@ -10,7 +10,8 @@ import { ThemeProvider } from './contexts/theme-context'
 
 applyPerformanceTierClass()
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById("root")!;
+const application = (
   <StrictMode>
     <LanguageProvider>
       <AuthProvider>
@@ -19,5 +20,17 @@ createRoot(document.getElementById('root')!).render(
         </ThemeProvider>
       </AuthProvider>
     </LanguageProvider>
-  </StrictMode>,
-)
+  </StrictMode>
+);
+const path = window.location.pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "") || "/";
+if (root.dataset.renderedRoute === path) {
+  // Directory-based hosts can add a slash to the route used for prerendering.
+  if (window.location.pathname !== path) {
+    const url = new URL(window.location.href);
+    url.pathname = path;
+    window.history.replaceState(window.history.state, "", url);
+  }
+  hydrateRoot(root, application);
+} else {
+  createRoot(root).render(application);
+}

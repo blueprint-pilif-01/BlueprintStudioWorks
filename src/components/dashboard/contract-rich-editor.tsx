@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -27,38 +28,36 @@ type ContractRichEditorProps = {
   className?: string;
 };
 
-function ToolBtn({
+function Tool({
   onClick,
   active,
-  title,
+  label,
+  disabled,
   children,
 }: {
   onClick: () => void;
+  /** Leave out for one-shot actions (undo, redo); pass for switches so the pressed state is announced. */
   active?: boolean;
-  title: string;
-  children: React.ReactNode;
+  label: string;
+  disabled?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
-        active
-          ? "bg-[#0f1730]/10 text-[#0f1730] dark:bg-white/10 dark:text-gray-100"
-          : "text-gray-500 hover:bg-[#0f1730]/5 hover:text-[#0f1730] dark:hover:bg-white/5 dark:hover:text-gray-200"
-      )}
-    >
+    <button type="button" className="bp-ctr-tool" onClick={onClick} title={label} aria-label={label} aria-pressed={active} disabled={disabled}>
       {children}
     </button>
   );
 }
 
+function Separator() {
+  return <span className="bp-ctr-tool-sep" aria-hidden="true" />;
+}
+
+/** The contract text editor: paste from Word and the bold, lists and headings are kept. Styles: dashboard-contracts.css. */
 export function ContractRichEditor({
   initialContent,
   onChange,
-  placeholder = "Paste from Word or type your contract. Use {{client_name}} for placeholders.",
+  placeholder = "Lipește textul din Word sau scrie-l aici. Pune {{client_name}} acolo unde vine numele clientului.",
   className,
 }: ContractRichEditorProps) {
   const editor = useEditor({
@@ -71,10 +70,13 @@ export function ContractRichEditor({
       Placeholder.configure({ placeholder }),
     ],
     content: normalizeEditorContent(initialContent),
+    // The toolbar shows which formats apply where the cursor is, so it has to follow every change.
+    shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {
-        class:
-          "min-h-[320px] outline-none text-sm leading-relaxed text-gray-800 dark:text-gray-200",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": "Textul contractului",
       },
     },
     onUpdate: ({ editor: ed }) => {
@@ -84,102 +86,56 @@ export function ContractRichEditor({
 
   if (!editor) return null;
 
-  const icon = "h-4 w-4";
-
   return (
-    <div className={cn("overflow-hidden rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800", className)}>
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-gray-200 dark:border-gray-600 bg-gray-50/80 dark:bg-gray-800/80 px-2 py-2">
-        <ToolBtn onClick={() => editor.chain().focus().undo().run()} title="Undo (Ctrl+Z)">
-          <Undo className={icon} />
-        </ToolBtn>
-        <ToolBtn onClick={() => editor.chain().focus().redo().run()} title="Redo (Ctrl+Y)">
-          <Redo className={icon} />
-        </ToolBtn>
-        <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-600" />
+    <div className={cn("bp-ctr-editor", className)}>
+      <div className="bp-ctr-toolbar" role="toolbar" aria-label="Formatarea textului">
+        <Tool onClick={() => editor.chain().focus().undo().run()} label="Anulează ultima modificare (Ctrl+Z)" disabled={!editor.can().undo()}>
+          <Undo aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().redo().run()} label="Refă modificarea (Ctrl+Y)" disabled={!editor.can().redo()}>
+          <Redo aria-hidden />
+        </Tool>
+        <Separator />
 
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-          active={editor.isActive("heading", { level: 2 })}
-          title="Heading"
-        >
-          <Heading2 className={icon} />
-        </ToolBtn>
-        <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-600" />
+        <Tool onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })} label="Titlu de capitol">
+          <Heading2 aria-hidden />
+        </Tool>
+        <Separator />
 
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          active={editor.isActive("bold")}
-          title="Bold (Ctrl+B)"
-        >
-          <Bold className={icon} />
-        </ToolBtn>
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          active={editor.isActive("italic")}
-          title="Italic (Ctrl+I)"
-        >
-          <Italic className={icon} />
-        </ToolBtn>
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          active={editor.isActive("underline")}
-          title="Underline (Ctrl+U)"
-        >
-          <UnderlineIcon className={icon} />
-        </ToolBtn>
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-          active={editor.isActive("strike")}
-          title="Strikethrough"
-        >
-          <Strikethrough className={icon} />
-        </ToolBtn>
-        <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-600" />
+        <Tool onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} label="Îngroșat (Ctrl+B)">
+          <Bold aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} label="Înclinat (Ctrl+I)">
+          <Italic aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} label="Subliniat (Ctrl+U)">
+          <UnderlineIcon aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive("strike")} label="Tăiat cu o linie">
+          <Strikethrough aria-hidden />
+        </Tool>
+        <Separator />
 
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          active={editor.isActive("bulletList")}
-          title="Bullet list"
-        >
-          <List className={icon} />
-        </ToolBtn>
-        <ToolBtn
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          active={editor.isActive("orderedList")}
-          title="Numbered list"
-        >
-          <ListOrdered className={icon} />
-        </ToolBtn>
-        <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-600" />
+        <Tool onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive("bulletList")} label="Listă cu puncte">
+          <List aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive("orderedList")} label="Listă numerotată">
+          <ListOrdered aria-hidden />
+        </Tool>
+        <Separator />
 
-        <ToolBtn onClick={() => editor.chain().focus().setTextAlign("left").run()} title="Align left">
-          <AlignLeft className={icon} />
-        </ToolBtn>
-        <ToolBtn onClick={() => editor.chain().focus().setTextAlign("center").run()} title="Align center">
-          <AlignCenter className={icon} />
-        </ToolBtn>
-        <ToolBtn onClick={() => editor.chain().focus().setTextAlign("right").run()} title="Align right">
-          <AlignRight className={icon} />
-        </ToolBtn>
+        <Tool onClick={() => editor.chain().focus().setTextAlign("left").run()} active={editor.isActive({ textAlign: "left" })} label="Aliniază la stânga">
+          <AlignLeft aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().setTextAlign("center").run()} active={editor.isActive({ textAlign: "center" })} label="Așază pe mijloc">
+          <AlignCenter aria-hidden />
+        </Tool>
+        <Tool onClick={() => editor.chain().focus().setTextAlign("right").run()} active={editor.isActive({ textAlign: "right" })} label="Aliniază la dreapta">
+          <AlignRight aria-hidden />
+        </Tool>
       </div>
 
-      <EditorContent
-        editor={editor}
-        className={cn(
-          "max-h-[480px] overflow-y-auto px-4 py-4 sm:px-6",
-          "[&_.ProseMirror]:min-h-[280px] [&_.ProseMirror]:outline-none",
-          "[&_.ProseMirror_h2]:text-lg [&_.ProseMirror_h2]:font-bold [&_.ProseMirror_h2]:mt-4 [&_.ProseMirror_h2]:mb-2",
-          "[&_.ProseMirror_h3]:text-base [&_.ProseMirror_h3]:font-semibold [&_.ProseMirror_h3]:mt-3 [&_.ProseMirror_h3]:mb-1",
-          "[&_.ProseMirror_p]:mb-3 [&_.ProseMirror_p]:leading-relaxed",
-          "[&_.ProseMirror_ul]:list-disc [&_.ProseMirror_ul]:pl-5 [&_.ProseMirror_ul]:mb-3",
-          "[&_.ProseMirror_ol]:list-decimal [&_.ProseMirror_ol]:pl-5 [&_.ProseMirror_ol]:mb-3",
-          "[&_.ProseMirror_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
-          "[&_.ProseMirror_.is-editor-empty:first-child::before]:text-gray-400",
-          "[&_.ProseMirror_.is-editor-empty:first-child::before]:pointer-events-none",
-          "[&_.ProseMirror_.is-editor-empty:first-child::before]:float-left",
-          "[&_.ProseMirror_.is-editor-empty:first-child::before]:h-0"
-        )}
-      />
+      <EditorContent editor={editor} className="bp-ctr-editor-body" data-lenis-prevent />
     </div>
   );
 }

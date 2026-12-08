@@ -1,110 +1,142 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
-import { FileSignature, Download, CheckCircle, Clock, FileText } from "lucide-react";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import { api, getAuthHeaders } from "@/lib/api";
+import { useState } from "react"
+import { Download, FileSignature } from "lucide-react"
+import { ApiError } from "@/lib/api"
+import { contractPdfName, downloadFile } from "@/components/dashboard/download"
+import { errorText, fmtAgo, fmtDate } from "@/components/dashboard/format"
+import { Button, Empty, LinkButton, Loaded, Mono, Notice, Page, Sheet, Status, TitleBlock } from "@/components/dashboard/kit"
+import { useLoad } from "@/components/dashboard/use-load"
+import { loadMyContracts, type PortalContract } from "./portal"
 
-async function downloadPdf(contractId: number, contractNumber: string) {
-  const base = import.meta.env.VITE_API_URL || "http://localhost:3001";
-  const res = await fetch(`${base}/api/portal/contracts/${contractId}/pdf`, { headers: getAuthHeaders() });
-  if (!res.ok) throw new Error("Download failed");
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `contract-${contractNumber}.pdf`;
-  a.click();
-  URL.revokeObjectURL(url);
+function ContractLine({ contract, when }: { contract: PortalContract; when: string }) {
+  return (
+    <div className="bp-row-main">
+      <span className="bp-row-title">{contract.template_title}</span>
+      <span className="bp-row-meta">
+        {contract.package_name_ro ? `${contract.package_name_ro} · ` : ""}
+        {contract.contract_number && (
+          <>
+            <Mono>{contract.contract_number}</Mono> ·{" "}
+          </>
+        )}
+        {when}
+      </span>
+    </div>
+  )
 }
 
-type Contract = {
-  id: number;
-  contract_number: string;
-  template_title: string;
-  package_name_ro?: string;
-  status: "pending" | "signed" | "disabled";
-  created_at: string;
-};
-
 export function DashboardContractsPage() {
-  const [contracts, setContracts] = useState<Contract[]>([]);
-  const [loading, setLoading] = useState(true);
+  const contracts = useLoad(loadMyContracts)
+  const [downloading, setDownloading] = useState<number | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
 
-  useEffect(() => {
-    api<{ contracts: Contract[] }>("/api/portal/my-contracts").then((r) => setContracts(r.contracts || [])).catch(console.error).finally(() => setLoading(false));
-  }, []);
+  const all = contracts.data || []
+  const toSign = all.filter((contract) => contract.status === "pending")
+  const signed = all.filter((contract) => contract.status === "signed")
+  const withdrawn = all.filter((contract) => contract.status === "disabled")
 
-  if (loading) return <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>;
+  async function download(contract: PortalContract) {
+    setDownloading(contract.id)
+    setDownloadError(null)
+    try {
+      await downloadFile(`/api/portal/contracts/${contract.id}/pdf`, contractPdfName(contract.contract_number, contract.id))
+    } catch (error) {
+      setDownloadError(
+        error instanceof ApiError && error.status === 404
+          ? "Nu am găsit contractul semnat. Scrie-ne din pagina Mesaje și ți-l trimitem noi."
+          : errorText(error, "Nu am putut descărca contractul. Încearcă din nou.")
+      )
+    } finally {
+      setDownloading(null)
+    }
+  }
 
-  const pending = contracts.filter((c) => c.status === "pending");
-  const signed = contracts.filter((c) => c.status === "signed");
+  let subtitle = "Contractele pe care ți le trimitem spre semnare și cele deja semnate."
+  if (contracts.data) {
+    if (toSign.length === 1) subtitle = "Ai un contract de semnat. Îl citești și îl semnezi direct de aici, în câteva minute."
+    else if (toSign.length > 1) subtitle = `Ai ${toSign.length} contracte de semnat. Le citești și le semnezi direct de aici.`
+    else if (signed.length > 0) subtitle = "Nu ai nimic de semnat. Contractele semnate le poți descărca oricând."
+    else subtitle = "Când îți trimitem un contract spre semnare, îl găsești aici."
+  }
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-4xl space-y-6">
-      <DashboardPageHeader
-        kicker="Client workspace"
-        title="Contracts"
-        subtitle="Semnează contractele în așteptare și descarcă-le pe cele finalizate."
+    <Page>
+      <TitleBlock
+        code="C-04"
+        title="Contracte"
+        subtitle={subtitle}
+        cells={[
+          { label: "De semnat", value: contracts.data ? toSign.length : "—", tone: toSign.length > 0 ? "wait" : undefined },
+          { label: "Semnate", value: contracts.data ? signed.length : "—" },
+        ]}
       />
 
-      {pending.length > 0 && (
-        <div>
-          <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Pending signature</h2>
-          <div className="space-y-2">
-            {pending.map((c) => (
-              <div key={c.id} className="flex items-center justify-between rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200/60 dark:border-amber-700/50 px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <Clock className="h-5 w-5 text-amber-500 dark:text-amber-400" />
-                  <div>
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{c.contract_number} &mdash; {c.template_title}</p>
-                    {c.package_name_ro && <p className="text-xs text-gray-500 dark:text-gray-400">{c.package_name_ro}</p>}
-                  </div>
-                </div>
-                <Link
-                  to={`/dashboard/contracts/${c.id}/sign`}
-                  className="flex items-center gap-1.5 rounded-lg bg-primary-500 text-white px-4 py-2 text-xs font-semibold hover:bg-primary-600 transition-colors shadow-sm"
-                >
-                  <FileSignature className="h-3.5 w-3.5" /> Sign now
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {downloadError && <Notice tone="bad">{downloadError}</Notice>}
 
-      {signed.length > 0 && (
-        <div>
-          <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Signed</h2>
-          <div className="space-y-2">
-            {signed.map((c) => (
-              <div key={c.id} className="flex items-center justify-between rounded-xl border border-white/55 bg-white/72 px-5 py-4 shadow-[0_8px_24px_rgba(15,23,48,0.05)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-gray-900/72">
-                <div className="flex items-center gap-3">
-                  <CheckCircle className="h-5 w-5 text-emerald-500 dark:text-emerald-400" />
-                  <div>
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{c.contract_number} &mdash; {c.template_title}</p>
-                    {c.package_name_ro && <p className="text-xs text-gray-500 dark:text-gray-400">{c.package_name_ro}</p>}
-                  </div>
-                </div>
-                <button
-                  onClick={() => downloadPdf(c.id, c.contract_number).catch(console.error)}
-                  className="flex items-center gap-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 px-3 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-                >
-                  <Download className="h-3.5 w-3.5" /> PDF
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {contracts.data && all.length === 0 ? (
+        <Sheet flush>
+          <Empty title="Încă nu ai niciun contract">
+            Când îți trimitem un contract spre semnare, apare aici și primești și un e-mail. După ce îl semnezi, îl poți descărca oricând ca PDF.
+          </Empty>
+        </Sheet>
+      ) : (
+        <>
+          <Sheet title="De semnat" count={contracts.data ? toSign.length : undefined} flush>
+            <Loaded state={contracts} rows={2}>
+              {() =>
+                toSign.length === 0 ? (
+                  <Empty title="Nu ai nimic de semnat">Dacă apare un contract nou, îl vezi aici și te anunțăm și pe e-mail.</Empty>
+                ) : (
+                  <ul className="bp-rows">
+                    {toSign.map((contract) => (
+                      <li key={contract.id} className="bp-row bp-row--stack">
+                        <Status tone="wait">De semnat</Status>
+                        <ContractLine contract={contract} when={`primit ${fmtAgo(contract.created_at)}`} />
+                        <LinkButton to={`/dashboard/contracts/${contract.id}/sign`} variant="primary" size="sm" icon={FileSignature}>
+                          Citește și semnează
+                        </LinkButton>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </Loaded>
+          </Sheet>
 
-      {contracts.length === 0 && (
-        <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 p-12 text-center shadow-sm">
-          <FileText className="h-10 w-10 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-          <p className="text-gray-500 dark:text-gray-400">No contracts yet.</p>
-          <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Your admin will generate contracts for your packages.</p>
-        </div>
+          {signed.length > 0 && (
+            <Sheet title="Semnate" count={signed.length} flush>
+              <ul className="bp-rows">
+                {signed.map((contract) => (
+                  <li key={contract.id} className="bp-row bp-row--stack">
+                    <Status tone="ok">Semnat</Status>
+                    <ContractLine contract={contract} when={`din ${fmtDate(contract.created_at)}`} />
+                    <Button size="sm" icon={Download} loading={downloading === contract.id} onClick={() => download(contract)}>
+                      Descarcă PDF
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Sheet>
+          )}
+
+          {withdrawn.length > 0 && (
+            <Sheet
+              title="Retrase"
+              count={withdrawn.length}
+              flush
+              footer={<p className="bp-note">Contractele retrase nu mai trebuie semnate și nu au niciun efect.</p>}
+            >
+              <ul className="bp-rows">
+                {withdrawn.map((contract) => (
+                  <li key={contract.id} className="bp-row bp-row--stack">
+                    <Status>Retras</Status>
+                    <ContractLine contract={contract} when={`din ${fmtDate(contract.created_at)}`} />
+                  </li>
+                ))}
+              </ul>
+            </Sheet>
+          )}
+        </>
       )}
-    </motion.div>
-  );
+    </Page>
+  )
 }

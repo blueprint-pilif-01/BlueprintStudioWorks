@@ -54,6 +54,7 @@ const AdminContractTemplateEditorPage = lazy(() => import("@/pages/admin/contrac
 const AdminContractSignaturePage = lazy(() => import("@/pages/admin/contract-signature").then(m => ({ default: m.AdminContractSignaturePage })))
 const AdminSitesManagePage = lazy(() => import("@/pages/admin/sites-manage").then(m => ({ default: m.AdminSitesManagePage })))
 const AdminAnalyticsPage = lazy(() => import("@/pages/admin/analytics").then(m => ({ default: m.AdminAnalyticsPage })))
+const AdminMonitoringPage = lazy(() => import("@/pages/admin/monitoring").then(m => ({ default: m.AdminMonitoringPage })))
 const AdminFeedbackPage = lazy(() => import("@/pages/admin/feedback").then(m => ({ default: m.AdminFeedbackPage })))
 const AdminActivityPage = lazy(() => import("@/pages/admin/activity").then(m => ({ default: m.AdminActivityPage })))
 
@@ -136,6 +137,7 @@ function AppContent() {
           <Route path="contracts/signature" element={<AdminContractSignaturePage />} />
           <Route path="sites" element={<AdminSitesManagePage />} />
           <Route path="analytics" element={<AdminAnalyticsPage />} />
+          <Route path="monitoring" element={<AdminMonitoringPage />} />
           <Route path="feedback" element={<AdminFeedbackPage />} />
           <Route path="activity" element={<AdminActivityPage />} />
           <Route path="account" element={<AccountSecurityPage />} />
@@ -147,17 +149,17 @@ function AppContent() {
   )
 }
 
-function App() {
+function App({ RouterComponent = Router }: { RouterComponent?: typeof Router } = {}) {
   return (
     <ErrorBoundary>
-      <Router>
+      <RouterComponent>
         <SiteLogoShell>
           <SeoMeta />
           <ScrollToTop />
           <CookieConsent />
           <AppContent />
         </SiteLogoShell>
-      </Router>
+      </RouterComponent>
     </ErrorBoundary>
   )
 }

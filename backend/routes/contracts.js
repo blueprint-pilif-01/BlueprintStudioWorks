@@ -21,5 +21,6 @@ router.delete('/signatures/:id', signaturesController.deleteSignature);
 router.get('/signatures/:id/image', signaturesController.getSignatureImage);
 
 router.get('/:id/pdf', contractsController.getAdminContractPdf);
+router.post('/:id/cancel', contractsController.cancelContract);
 
 module.exports = router;
